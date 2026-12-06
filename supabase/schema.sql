@@ -1,3 +1,6 @@
+-- All-in-one setup. Equivalent to running supabase/migrations/*.sql in filename order.
+-- When you add a migration, append it here too.
+
 create extension if not exists "uuid-ossp";
 
 create table if not exists public.profiles (
@@ -420,3 +423,169 @@ values
   ('Calcium', array['Greek yogurt','Cottage cheese','Tofu','Chia seeds'], 'Supports bones and muscle contraction.'),
   ('Omega-3', array['Salmon','Tuna','Chia seeds'], 'Supports heart health and recovery.')
 on conflict (name) do nothing;
+
+-- ---------------------------------------------------------------
+-- From 007_video_library.sql (keep schema.sql in sync with migrations)
+-- ---------------------------------------------------------------
+create table if not exists public.video_library (
+  id text primary key,
+  title text not null,
+  category text not null,
+  body_part text not null,
+  difficulty text not null check (difficulty in ('beginner', 'intermediate', 'athletic')),
+  duration_seconds integer not null default 60,
+  thumbnail_url text not null default '',
+  video_url text not null,
+  external_url text,
+  coach_name text not null default 'FitGoal Coach',
+  tags text[] not null default '{}',
+  target_muscles text[] not null default '{}',
+  coach_tips text[] not null default '{}',
+  safety_notes text[] not null default '{}',
+  calories_estimate integer,
+  related_exercise_id text,
+  related_food_id text,
+  like_count integer not null default 0,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+alter table public.video_library enable row level security;
+
+drop policy if exists "Anyone can read videos" on public.video_library;
+drop policy if exists "Admins can manage videos" on public.video_library;
+
+create policy "Anyone can read videos" on public.video_library for select using (true);
+create policy "Admins can manage videos" on public.video_library for all using (public.is_admin()) with check (public.is_admin());
+
+insert into public.video_library (id, title, category, body_part, difficulty, duration_seconds, thumbnail_url, video_url, external_url, coach_name, tags, target_muscles, coach_tips, safety_notes, calories_estimate, related_exercise_id, like_count)
+values
+  ('demo-bodyweight-squat', 'Bodyweight squat: clean reps only', 'Legs', 'Legs', 'beginner', 70, 'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?auto=format&fit=crop&w=900&q=80', 'https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4', null, 'Coach Noor', array['exercise demo','squat','legs','beginner'], array['quads','glutes','hamstrings','core'], array['Keep heels heavy','Track knees in line with toes','Use a chair target if depth feels messy'], array['Use pain-free depth','Slow down if knees cave inward'], 18, 'bodyweight-squat', 1380),
+  ('demo-plank', 'Plank setup: ribs down, glutes on', 'Abs / core', 'Core', 'beginner', 55, 'https://images.unsplash.com/photo-1517964603305-11c0f6f66012?auto=format&fit=crop&w=900&q=80', 'https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.webm', null, 'Coach Dan', array['exercise demo','plank','core','form'], array['abs','deep core','shoulders','glutes'], array['Elbows under shoulders','Breathe through the hold','End the set before your hips sag'], array['Drop to knees if your lower back feels loaded'], 8, 'plank', 940),
+  ('belly-fat-total-loss', 'Belly fat reduces through total fat loss', 'Diet tips', 'Nutrition', 'beginner', 48, 'https://images.unsplash.com/photo-1490645935967-10de6ba17061?auto=format&fit=crop&w=900&q=80', '', null, 'Coach Noor', array['belly fat','fat loss','no spot reduction','calorie deficit'], array['total body'], array['Pair a small calorie deficit with strength, cardio, protein, sleep, and steps'], array['Avoid extreme deficits and crash diets'], 0, null, 3200),
+  ('plan-beginner-7-day', 'Beginner 7-day training plan', 'Beginner tips', 'Full plan', 'beginner', 90, 'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?auto=format&fit=crop&w=900&q=80', '', null, 'Coach Dan', array['beginner plan','weekly plan','strength','cardio'], array['full body'], array['Train 3 strength days, 2 cardio days, 2 recovery days','Repeat the week before progressing'], array['Leave one or two reps in reserve on strength exercises'], 0, null, 1930),
+  ('nutrition-protein-30g', 'Build a 30g protein meal', 'Protein tips', 'Nutrition', 'beginner', 55, 'https://images.unsplash.com/photo-1498837167922-ddd27525d352?auto=format&fit=crop&w=900&q=80', '', null, 'Coach Jay', array['nutrition short','protein','meal prep','muscle'], array['recovery'], array['Start with one palm of lean protein','Add carbs around training if energy is low'], array['Adjust portions to your calorie goal and dietary needs'], 0, null, 2410)
+on conflict (id) do nothing;
+
+-- ---------------------------------------------------------------
+-- From 008_video_library_metadata.sql (keep schema.sql in sync with migrations)
+-- ---------------------------------------------------------------
+alter table public.video_library
+  add column if not exists target_muscles text[] not null default '{}',
+  add column if not exists coach_tips text[] not null default '{}',
+  add column if not exists safety_notes text[] not null default '{}';
+
+update public.video_library
+set
+  target_muscles = case
+    when id = 'full-body-10-min-beginner' then array['full body','legs','glutes','core']
+    when id = 'core-plank-fix' then array['abs','deep core','shoulders','glutes']
+    when id = 'diet-deficit-no-spot' then array['total body']
+    else target_muscles
+  end,
+  coach_tips = case
+    when id = 'full-body-10-min-beginner' then array['Keep intensity at 6-7 out of 10','Move well before moving fast']
+    when id = 'core-plank-fix' then array['Elbows under shoulders','Ribs down','End before hips sag']
+    when id = 'diet-deficit-no-spot' then array['Use a small calorie deficit','Combine strength, cardio, protein, sleep, and steps']
+    else coach_tips
+  end,
+  safety_notes = case
+    when id = 'full-body-10-min-beginner' then array['Stop if dizzy; hydrate and rest as needed']
+    when id = 'core-plank-fix' then array['Drop to knees if your lower back feels loaded']
+    when id = 'diet-deficit-no-spot' then array['Avoid extreme deficits and crash diets']
+    else safety_notes
+  end
+where id in ('full-body-10-min-beginner', 'core-plank-fix', 'diet-deficit-no-spot');
+
+-- ---------------------------------------------------------------
+-- From 009_native_video_urls.sql (keep schema.sql in sync with migrations)
+-- ---------------------------------------------------------------
+alter table public.video_library add column if not exists external_url text;
+
+comment on column public.video_library.video_url is 'Direct native video file URL for HTML5 playback. Use Supabase Storage public .mp4, .webm, or .ogg URLs.';
+comment on column public.video_library.external_url is 'Optional external fallback link such as YouTube. This is not used as the primary player.';
+
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values (
+  'fitgoal-videos',
+  'fitgoal-videos',
+  true,
+  524288000,
+  array['video/mp4', 'video/webm', 'video/ogg', 'image/jpeg', 'image/png', 'image/webp']
+)
+on conflict (id) do update
+set
+  public = excluded.public,
+  file_size_limit = excluded.file_size_limit,
+  allowed_mime_types = excluded.allowed_mime_types;
+
+drop policy if exists "Public read FitGoal videos" on storage.objects;
+drop policy if exists "Admins manage FitGoal videos" on storage.objects;
+
+create policy "Public read FitGoal videos"
+on storage.objects for select
+using (bucket_id = 'fitgoal-videos');
+
+create policy "Admins manage FitGoal videos"
+on storage.objects for all
+using (bucket_id = 'fitgoal-videos' and public.is_admin())
+with check (bucket_id = 'fitgoal-videos' and public.is_admin());
+
+update public.video_library
+set
+  video_url = 'https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4',
+  external_url = null
+where id = 'demo-bodyweight-squat';
+
+update public.video_library
+set
+  video_url = 'https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.webm',
+  external_url = null
+where id = 'demo-plank';
+
+update public.video_library
+set
+  external_url = case
+    when video_url ilike '%youtube.com%' or video_url ilike '%youtu.be%' then video_url
+    else external_url
+  end,
+  video_url = case
+    when video_url ilike '%youtube.com%' or video_url ilike '%youtu.be%' then ''
+    else video_url
+  end
+where video_url ilike '%youtube.com%'
+   or video_url ilike '%youtu.be%';
+
+-- ---------------------------------------------------------------
+-- From 010_open_fitness_video_placeholders.sql (keep schema.sql in sync with migrations)
+-- ---------------------------------------------------------------
+update public.video_library
+set video_url = case id
+  when 'demo-bodyweight-squat' then 'https://upload.wikimedia.org/wikipedia/commons/5/5c/Squat_-_exercise_demonstration_video.webm'
+  when 'demo-plank' then 'https://upload.wikimedia.org/wikipedia/commons/b/bf/Leg_raises_-_exercise_demonstration_video.webm'
+  when 'belly-fat-total-loss' then 'https://upload.wikimedia.org/wikipedia/commons/b/b2/Bent-over_row_-_exercise_demonstration_video.webm'
+  when 'plan-beginner-7-day' then 'https://upload.wikimedia.org/wikipedia/commons/1/16/Basic_single_leg_squat.webm'
+  when 'nutrition-protein-30g' then 'https://upload.wikimedia.org/wikipedia/commons/1/15/Pull-ups_-_exercise_demonstration_video.webm'
+  else video_url
+end,
+external_url = case id
+  when 'demo-bodyweight-squat' then 'https://commons.wikimedia.org/wiki/File:Squat_-_exercise_demonstration_video.webm'
+  when 'demo-plank' then 'https://commons.wikimedia.org/wiki/File:Leg_raises_-_exercise_demonstration_video.webm'
+  when 'belly-fat-total-loss' then 'https://commons.wikimedia.org/wiki/File:Bent-over_row_-_exercise_demonstration_video.webm'
+  when 'plan-beginner-7-day' then 'https://commons.wikimedia.org/wiki/File:Basic_single_leg_squat.webm'
+  when 'nutrition-protein-30g' then 'https://commons.wikimedia.org/wiki/File:Pull-ups_-_exercise_demonstration_video.webm'
+  else external_url
+end
+where id in (
+  'demo-bodyweight-squat',
+  'demo-plank',
+  'belly-fat-total-loss',
+  'plan-beginner-7-day',
+  'nutrition-protein-30g'
+)
+and (
+  video_url = ''
+  or video_url ilike '%interactive-examples.mdn.mozilla.net%'
+  or video_url ilike '%youtube.com%'
+  or video_url ilike '%youtu.be%'
+);
