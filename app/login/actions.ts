@@ -1,6 +1,5 @@
 "use server";
 
-import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
@@ -8,7 +7,8 @@ export async function signInWithGoogle() {
   const supabase = await createSupabaseServerClient();
   if (!supabase) redirect("/login?error=supabase-not-configured");
 
-  const origin = (await headers()).get("origin") ?? process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
+  // Use a configured site URL rather than the request's Origin header, which the client controls.
+  const origin = siteUrl();
   const { data, error } = await supabase.auth.signInWithOAuth({
     provider: "google",
     options: {
@@ -24,4 +24,11 @@ export async function logout() {
   const supabase = await createSupabaseServerClient();
   await supabase?.auth.signOut();
   redirect("/login");
+}
+
+function siteUrl() {
+  const configured = process.env.NEXT_PUBLIC_SITE_URL
+    ?? (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : undefined)
+    ?? "http://localhost:3000";
+  return configured.replace(/\/+$/, "");
 }

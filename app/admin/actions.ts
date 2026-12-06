@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { safeHttpUrl } from "@/lib/safe-url";
 
 async function requireAdmin() {
   const supabase = await createSupabaseServerClient();
@@ -14,6 +15,15 @@ async function requireAdmin() {
   if (profile?.role !== "admin") redirect("/dashboard?permission=denied");
 
   return user;
+}
+
+// Accept only http(s) links so a stored value can never become a javascript: or data: URL.
+function urlField(formData: FormData, name: string, fallback = "") {
+  const raw = String(formData.get(name) ?? "").trim();
+  if (!raw) return fallback;
+  const url = safeHttpUrl(raw);
+  if (!url) throw new Error(`${name} must be an http(s) URL.`);
+  return url;
 }
 
 function textArray(value: FormDataEntryValue | null) {
@@ -77,8 +87,8 @@ export async function upsertExercise(formData: FormData) {
     rest_seconds: Number(formData.get("rest_seconds") || 45),
     difficulty: String(formData.get("difficulty") || "beginner"),
     target_muscles: textArray(formData.get("target_muscles")),
-    demo_video_url: String(formData.get("demo_video_url") || "https://www.youtube.com/results?search_query=exercise+demo"),
-    animation_url: String(formData.get("animation_url") || "") || null,
+    demo_video_url: urlField(formData, "demo_video_url", "https://www.youtube.com/results?search_query=exercise+demo"),
+    animation_url: urlField(formData, "animation_url") || null,
     met_value: Number(formData.get("met_value") || 3),
     duration_minutes_per_set: Number(formData.get("duration_minutes_per_set") || 1),
     instructions: textArray(formData.get("instructions")),
@@ -135,9 +145,9 @@ export async function upsertVideo(formData: FormData) {
     body_part: String(formData.get("body_part") || "Full body"),
     difficulty: String(formData.get("difficulty") || "beginner"),
     duration_seconds: Number(formData.get("duration_seconds") || 60),
-    thumbnail_url: String(formData.get("thumbnail_url") || ""),
-    video_url: String(formData.get("video_url") || ""),
-    external_url: String(formData.get("external_url") || "") || null,
+    thumbnail_url: urlField(formData, "thumbnail_url"),
+    video_url: urlField(formData, "video_url"),
+    external_url: urlField(formData, "external_url") || null,
     coach_name: String(formData.get("coach_name") || "FitGoal Coach"),
     tags: textArray(formData.get("tags")),
     target_muscles: textArray(formData.get("target_muscles")),

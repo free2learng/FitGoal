@@ -76,6 +76,7 @@ git remote -v
    - `NEXT_PUBLIC_SUPABASE_URL`
    - `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
    - `SUPABASE_SERVICE_ROLE_KEY`
+   - `NEXT_PUBLIC_SITE_URL` (your production URL, e.g. `https://YOUR_DOMAIN.com`; used for the OAuth redirect)
 4. Deploy from the GitHub `main` branch.
 5. Connect a custom domain later if needed.
 6. Add the final production callback URL in Supabase Auth URL configuration:
@@ -103,6 +104,7 @@ Use Railway later only for background jobs, external API sync, AI workers, cron 
 NEXT_PUBLIC_SUPABASE_URL="https://YOUR_PROJECT_REF.supabase.co"
 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY="your-publishable-key"
 SUPABASE_SERVICE_ROLE_KEY="your-service-role-key"
+NEXT_PUBLIC_SITE_URL="http://localhost:3000"
 ```
 
 7. Open Supabase SQL Editor and run `supabase/schema.sql`.

@@ -2,12 +2,14 @@
 
 import { useEffect, useRef, useState } from "react";
 import { ExternalLink, Pause, Play, Volume2, VolumeX } from "lucide-react";
+import { safeHttpUrl } from "@/lib/safe-url";
 
 function isNativeVideoUrl(url: string) {
   return /\.(mp4|webm|ogg)(\?.*)?$/i.test(url);
 }
 
-export function NativeVideoPlayer({ videoUrl, externalUrl, posterUrl, title }: { videoUrl?: string; externalUrl?: string; posterUrl?: string; title: string }) {
+export function NativeVideoPlayer({ videoUrl, externalUrl: rawExternalUrl, posterUrl, title }: { videoUrl?: string; externalUrl?: string; posterUrl?: string; title: string }) {
+  const externalUrl = safeHttpUrl(rawExternalUrl);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const [loading, setLoading] = useState(Boolean(videoUrl));
   const [muted, setMuted] = useState(true);
