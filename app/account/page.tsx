@@ -102,16 +102,19 @@ export default function AccountPage() {
         </article>
 
         <div className="grid gap-3">
-          <button onClick={continueWithGoogle} className="flex min-h-14 items-center justify-center gap-2 rounded-lg bg-ink px-4 text-sm font-black text-white">
-            Continue with Google <ArrowRight size={18} />
-          </button>
-          <button onClick={continueAsGuest} className="flex min-h-14 items-center justify-center gap-2 rounded-lg border border-zinc-200 px-4 text-sm font-black text-ink">
-            Use as guest
-          </button>
-          {connected && (
-            <button onClick={signOut} className="flex min-h-12 items-center justify-center gap-2 rounded-lg bg-peach/30 px-4 text-sm font-black text-ink">
+          {connected ? (
+            <button onClick={signOut} className="flex min-h-14 items-center justify-center gap-2 rounded-lg border border-zinc-200 px-4 text-sm font-black text-ink">
               <LogOut size={17} /> Sign out
             </button>
+          ) : (
+            <>
+              <button onClick={continueWithGoogle} className="flex min-h-14 items-center justify-center gap-2 rounded-lg bg-ink px-4 text-sm font-black text-white">
+                Continue with Google <ArrowRight size={18} />
+              </button>
+              <button onClick={continueAsGuest} className="flex min-h-14 items-center justify-center gap-2 rounded-lg border border-zinc-200 px-4 text-sm font-black text-ink">
+                Use as guest
+              </button>
+            </>
           )}
         </div>
 
