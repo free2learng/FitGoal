@@ -261,6 +261,9 @@ export type FitnessVideo = {
   relatedExerciseId?: string;
   relatedFoodId?: string;
   likeCount: number;
+  // Attribution shown under the video, e.g. for Creative Commons clips.
+  creditText?: string;
+  sourceUrl?: string;
 };
 
 export type ProgressEntry = {

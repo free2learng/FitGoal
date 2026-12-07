@@ -108,7 +108,7 @@ export default function WorkoutPage() {
                     </button>
                   </div>
                   <a href={exercise.shortVideoTipUrl ?? exercise.tutorialUrl} target="_blank" rel="noreferrer" className="mt-3 inline-flex items-center gap-2 rounded-[18px] border border-fit-border px-3 py-2 text-sm font-black text-fit-text dark:border-white/10 dark:text-white">
-                    Video demo <ExternalLink size={16} />
+                    Search video demos <ExternalLink size={16} />
                   </a>
                 </div>
               </div>

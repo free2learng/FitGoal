@@ -2,15 +2,26 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Bookmark, Dumbbell, Flame, Heart, Plus, Share2 } from "lucide-react";
+import { Bookmark, Plus, Share2 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { NativeVideoPlayer } from "@/components/NativeVideoPlayer";
-import { fitnessVideos, videoCategories } from "@/lib/video-data";
+import { openSourceVideos } from "@/lib/open-video-sources";
+import { videoCategories } from "@/lib/video-data";
 import { loadState, toggleFavoriteVideo } from "@/lib/storage";
 import { supabase } from "@/lib/supabase/client";
 import { FitGoalState, FitnessVideo, VideoCategory } from "@/lib/types";
 
 type CategoryFilter = VideoCategory | "All";
+
+// Only real, playable clips appear in the feed. Old placeholder links (MDN sample clips and the
+// bulk-uploaded demo clips that were assigned to unrelated titles) are treated as "no video yet".
+function isPublishableVideo(video: FitnessVideo) {
+  const url = video.videoUrl ?? "";
+  if (!/\.(mp4|webm|ogg)(\?.*)?$/i.test(url)) return false;
+  if (url.includes("interactive-examples.mdn.mozilla.net")) return false;
+  if (url.includes("upload.wikimedia.org") || url.includes("/fitgoal-videos/open-source/")) return false;
+  return true;
+}
 
 function normalizeCategory(value: string) {
   return value.trim().toLowerCase();
@@ -21,6 +32,13 @@ export default function VideosPage() {
   const [state, setState] = useState<FitGoalState | null>(null);
   const [remoteVideos, setRemoteVideos] = useState<FitnessVideo[]>([]);
   const [category, setCategory] = useState<CategoryFilter>("All");
+  const [toast, setToast] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!toast) return;
+    const timer = window.setTimeout(() => setToast(null), 2000);
+    return () => window.clearTimeout(timer);
+  }, [toast]);
 
   useEffect(() => {
     setState(loadState());
@@ -61,7 +79,7 @@ export default function VideosPage() {
 
   const allVideos = useMemo(() => {
     const remoteIds = new Set(remoteVideos.map((video) => video.id));
-    return [...remoteVideos, ...fitnessVideos.filter((video) => !remoteIds.has(video.id))];
+    return [...remoteVideos.filter(isPublishableVideo), ...openSourceVideos.filter((video) => !remoteIds.has(video.id))];
   }, [remoteVideos]);
 
   const categoryCounts = useMemo(() => {
@@ -86,6 +104,21 @@ export default function VideosPage() {
     setCategory(nextCategory);
     const query = nextCategory === "All" ? "/videos" : `/videos?category=${encodeURIComponent(nextCategory)}`;
     router.replace(query, { scroll: false });
+  }
+
+  async function shareVideo(video: FitnessVideo) {
+    const url = `${window.location.origin}/videos?category=${encodeURIComponent(video.category)}`;
+    const text = `${video.title} on FitGoal`;
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: video.title, text, url });
+        return;
+      }
+      await navigator.clipboard.writeText(`${text}: ${url}`);
+      setToast("Link copied");
+    } catch {
+      // The user closed the share sheet, or the browser blocked it: nothing to do.
+    }
   }
 
   function toggleSaved(videoId: string) {
@@ -132,9 +165,16 @@ export default function VideosPage() {
               video={video}
               saved={Boolean(state?.favoriteVideoIds?.includes(video.id))}
               onSave={() => toggleSaved(video.id)}
+              onShare={() => shareVideo(video)}
             />
           ))}
+          {videos.length > 0 && (
+            <p className="rounded-[22px] bg-fit-muted p-4 text-center text-xs font-bold text-fit-mutedText dark:bg-white/5 dark:text-white/60">
+              More FitGoal coach videos are on the way.
+            </p>
+          )}
         </div>
+        {toast && <p role="status" className="fixed bottom-24 left-1/2 z-50 -translate-x-1/2 rounded-full bg-fit-text px-4 py-2 text-xs font-black text-white shadow-premium dark:bg-white dark:text-fit-bg">{toast}</p>}
       </section>
     </AppShell>
   );
@@ -152,7 +192,7 @@ function CategoryChip({ label, count, active, onClick }: { label: string; count:
   );
 }
 
-function VideoFeedCard({ video, saved, onSave }: { video: FitnessVideo; saved: boolean; onSave: () => void }) {
+function VideoFeedCard({ video, saved, onSave, onShare }: { video: FitnessVideo; saved: boolean; onSave: () => void; onShare: () => void }) {
   return (
     <article data-testid="video-card" className="relative h-[70svh] min-h-[390px] max-h-[640px] snap-start overflow-hidden rounded-[28px] bg-fit-text text-white shadow-premium">
       <div className="absolute inset-0">
@@ -166,29 +206,35 @@ function VideoFeedCard({ video, saved, onSave }: { video: FitnessVideo; saved: b
       </div>
 
       <div className="absolute right-3 top-1/2 z-10 flex -translate-y-1/2 flex-col gap-2">
-        <ActionButton label={`${video.likeCount} likes`} icon={<Heart size={15} fill="currentColor" />} text={compactNumber(video.likeCount)} />
         <button onClick={onSave} className={`grid min-h-10 w-10 place-items-center rounded-full backdrop-blur-xl transition-transform active:scale-95 ${saved ? "bg-fit-success text-fit-bg" : "bg-black/35 text-white"}`} aria-label={saved ? "Saved video" : "Save video"}>
           {saved ? <Bookmark size={16} fill="currentColor" /> : <Plus size={17} />}
         </button>
-        <ActionButton label="Share" icon={<Share2 size={15} />} />
-        <ActionButton label="Add to workout" icon={video.caloriesEstimate ? <Flame size={15} /> : <Dumbbell size={15} />} />
+        <ActionButton label="Share" icon={<Share2 size={15} />} onClick={onShare} />
       </div>
 
       <div className="absolute inset-x-0 bottom-0 z-10 p-3.5">
         <div className="max-w-[calc(100%-3.5rem)]">
           <div className="min-w-0">
             <h2 className="line-clamp-2 text-[clamp(1.1rem,4.8vw,1.45rem)] font-black leading-tight">{video.title}</h2>
-            <p className="mt-1 text-[11px] font-bold text-white/70">{video.coachName} • {video.bodyPart} • {Math.max(1, Math.round(video.durationSeconds / 60))} min</p>
+            <p className="mt-1 text-[11px] font-bold text-white/70">{[video.creditText ? null : video.coachName, video.bodyPart, video.durationSeconds > 0 ? `${Math.max(1, Math.round(video.durationSeconds / 60))} min` : null].filter(Boolean).join(" • ")}</p>
           </div>
 
-          <div className="mt-2 flex flex-wrap gap-1.5 text-[10px] font-black">
-            <InfoPill label="Targets" value={video.targetMuscles.slice(0, 2).join(", ") || "Full body"} />
-            <InfoPill label="Burn" value={video.caloriesEstimate ? `${video.caloriesEstimate} cal` : "Guide"} />
-          </div>
+          {(video.targetMuscles.length > 0 || Boolean(video.caloriesEstimate)) && (
+            <div className="mt-2 flex flex-wrap gap-1.5 text-[10px] font-black">
+              {video.targetMuscles.length > 0 && <InfoPill label="Targets" value={video.targetMuscles.slice(0, 2).join(", ")} />}
+              {Boolean(video.caloriesEstimate) && <InfoPill label="Burn" value={`${video.caloriesEstimate} cal`} />}
+            </div>
+          )}
 
-          <p className="mt-2 line-clamp-2 text-[11px] font-bold leading-4 text-white/78">
-            {video.coachTips[0] ?? "Focus on control first, then build intensity."}
-          </p>
+          {video.coachTips[0] && (
+            <p className="mt-2 line-clamp-2 text-[11px] font-bold leading-4 text-white/78">{video.coachTips[0]}</p>
+          )}
+
+          {video.creditText && (
+            <p className="mt-2 text-[10px] font-bold leading-4 text-white/60">
+              {video.sourceUrl ? <a href={video.sourceUrl} target="_blank" rel="noreferrer" className="pointer-events-auto underline">{video.creditText}</a> : video.creditText}
+            </p>
+          )}
         </div>
       </div>
     </article>
@@ -204,19 +250,15 @@ function InfoPill({ label, value }: { label: string; value: string }) {
   );
 }
 
-function ActionButton({ label, icon, text }: { label: string; icon: React.ReactNode; text?: string }) {
+function ActionButton({ label, icon, text, onClick }: { label: string; icon: React.ReactNode; text?: string; onClick?: () => void }) {
   return (
-    <button className="grid min-h-10 w-10 place-items-center rounded-full bg-black/35 text-white backdrop-blur-xl transition-transform active:scale-95" aria-label={label}>
+    <button type="button" onClick={onClick} className="grid min-h-10 w-10 place-items-center rounded-full bg-black/35 text-white backdrop-blur-xl transition-transform active:scale-95" aria-label={label}>
       <span className="grid place-items-center">{icon}</span>
       {text && <span className="-mt-1 text-[9px] font-black leading-none">{text}</span>}
     </button>
   );
 }
 
-function compactNumber(value: number) {
-  if (value >= 1000) return `${(value / 1000).toFixed(value >= 10000 ? 0 : 1)}k`;
-  return String(value);
-}
 
 function EmptyCategory({ category, onSelect }: { category: CategoryFilter; onSelect: (category: CategoryFilter) => void }) {
   const suggestions: CategoryFilter[] = ["Full body", "Beginner tips", "Abs / core"];

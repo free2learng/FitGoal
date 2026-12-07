@@ -1,5 +1,4 @@
 import { FitnessVideo, VideoCategory } from "@/lib/types";
-import { openFitnessVideoUrl } from "@/lib/open-video-sources";
 
 const supplementalMajorCategoryVideos: FitnessVideo[] = [
   video({
@@ -346,8 +345,12 @@ const supplementalMajorCategoryVideos: FitnessVideo[] = [
   })
 ];
 
-function nativeVideo(seed: string) {
-  return openFitnessVideoUrl(seed);
+// These entries are the planned FitGoal coach library. Their clips have not been produced yet,
+// so they have no video file and are hidden from the feed until a real clip is added in admin.
+// (They previously borrowed an unrelated demo clip picked from the title, which showed the wrong exercise.)
+function nativeVideo(plannedClip: string) {
+  void plannedClip;
+  return "";
 }
 
 function thumb(seed: string) {

@@ -77,7 +77,7 @@ export function NativeVideoPlayer({ videoUrl, externalUrl: rawExternalUrl, poste
               <Play size={20} fill="currentColor" />
             </span>
             <p className="mt-4 text-lg font-black">Video coming soon</p>
-            <p className="mt-2 text-xs font-bold leading-5 text-white/65">Upload a direct `.mp4` or `.webm` file to Supabase Storage and paste its public URL in admin.</p>
+            <p className="mt-2 text-xs font-bold leading-5 text-white/65">A FitGoal demo for this is being made.</p>
             {externalUrl && (
               <a
                 href={externalUrl}
@@ -85,7 +85,7 @@ export function NativeVideoPlayer({ videoUrl, externalUrl: rawExternalUrl, poste
                 rel="noreferrer"
                 className="mx-auto mt-4 inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-xs font-black text-fit-bg transition-transform active:scale-95"
               >
-                Open external fallback <ExternalLink size={14} />
+                Watch elsewhere <ExternalLink size={14} />
               </a>
             )}
           </div>
