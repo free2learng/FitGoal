@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Bookmark, Plus, Share2 } from "lucide-react";
+import { Bookmark, ChevronDown, ChevronUp, Plus, Share2 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { NativeVideoPlayer } from "@/components/NativeVideoPlayer";
 import { openSourceVideos } from "@/lib/open-video-sources";
@@ -33,6 +33,10 @@ export default function VideosPage() {
   const [remoteVideos, setRemoteVideos] = useState<FitnessVideo[]>([]);
   const [category, setCategory] = useState<CategoryFilter>("All");
   const [toast, setToast] = useState<string | null>(null);
+  // The swipe feed: which clip fills the screen, and a clip to jump to from a shared link (?v=id).
+  const feedRef = useRef<HTMLDivElement | null>(null);
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [sharedVideoId, setSharedVideoId] = useState<string | null>(null);
 
   useEffect(() => {
     if (!toast) return;
@@ -43,6 +47,7 @@ export default function VideosPage() {
   useEffect(() => {
     setState(loadState());
     const params = new URLSearchParams(window.location.search);
+    setSharedVideoId(params.get("v"));
     const requested = params.get("category");
     if (requested) {
       const match = videoCategories.find((item) => normalizeCategory(item) === normalizeCategory(requested));
@@ -100,14 +105,58 @@ export default function VideosPage() {
     return allVideos.filter((video) => normalizeCategory(video.category) === selected);
   }, [allVideos, category]);
 
+  // Keep the "3 / 10" counter in step with the clip that fills most of the feed.
+  useEffect(() => {
+    const feed = feedRef.current;
+    if (!feed) return;
+    const cards = Array.from(feed.querySelectorAll<HTMLElement>("[data-feed-index]"));
+    const observer = new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        if (entry.isIntersecting) setActiveIndex(Number((entry.target as HTMLElement).dataset.feedIndex));
+      }
+    }, { root: feed, threshold: 0.6 });
+    cards.forEach((card) => observer.observe(card));
+    return () => observer.disconnect();
+  }, [videos]);
+
+  // Opened from a shared link: jump straight to that clip once it is in the list.
+  useEffect(() => {
+    if (!sharedVideoId) return;
+    const card = feedRef.current?.querySelector<HTMLElement>(`[data-video-id="${CSS.escape(sharedVideoId)}"]`);
+    if (!card) return;
+    card.scrollIntoView({ block: "start" });
+    setSharedVideoId(null);
+  }, [sharedVideoId, videos]);
+
+  // Arrow keys (or J / K) move one clip up or down on computers.
+  useEffect(() => {
+    function onKey(event: KeyboardEvent) {
+      const target = event.target as HTMLElement | null;
+      if (target && ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName)) return;
+      if (event.key === "ArrowDown" || event.key === "j") { event.preventDefault(); step(1); }
+      if (event.key === "ArrowUp" || event.key === "k") { event.preventDefault(); step(-1); }
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+
+  function step(direction: 1 | -1) {
+    const feed = feedRef.current;
+    if (!feed) return;
+    feed.scrollBy({ top: direction * feed.clientHeight, behavior: "smooth" });
+  }
+
   function chooseCategory(nextCategory: CategoryFilter) {
     setCategory(nextCategory);
+    setActiveIndex(0);
+    feedRef.current?.scrollTo({ top: 0 });
     const query = nextCategory === "All" ? "/videos" : `/videos?category=${encodeURIComponent(nextCategory)}`;
     router.replace(query, { scroll: false });
   }
 
   async function shareVideo(video: FitnessVideo) {
-    const url = `${window.location.origin}/videos?category=${encodeURIComponent(video.category)}`;
+    // The link opens the feed on this exact clip.
+    const url = `${window.location.origin}/videos?v=${encodeURIComponent(video.id)}`;
     const text = `${video.title} on FitGoal`;
     try {
       if (navigator.share) {
@@ -128,53 +177,66 @@ export default function VideosPage() {
 
   return (
     <AppShell>
-      <section className="mx-auto min-h-screen w-full px-2 pb-24 pt-0 sm:px-4">
-        <div className="sticky top-[4.05rem] z-20 -mx-2 border-b border-fit-border/70 bg-fit-bg/95 px-2 py-2 backdrop-blur-2xl dark:border-white/10 sm:-mx-4 sm:px-4">
-          <div className="mx-auto max-w-[430px]">
-            <div className="mb-2 flex items-center justify-between gap-3 px-1">
-              <div className="min-w-0">
-                <p className="text-[10px] font-black uppercase tracking-[0.16em] text-fit-primary">Video hub</p>
-                <h1 className="truncate text-xl font-black leading-none text-fit-text dark:text-white">Watch. Learn. Move.</h1>
-              </div>
-              <span className="rounded-full bg-fit-text px-3 py-1.5 text-[10px] font-black text-white dark:bg-white dark:text-fit-bg">
-                {videos.length} clips
-              </span>
+      {/* A fixed-height column between the header and the bottom menu: filters on top, then the swipe feed. */}
+      <section className="mx-auto flex h-[calc(100svh-146px)] w-full max-w-[460px] flex-col px-2 sm:h-[calc(100svh-154px)] sm:px-4">
+        <div className="shrink-0 py-2">
+          <div className="mb-2 flex items-center justify-between gap-3 px-1">
+            <div className="min-w-0">
+              <p className="text-[10px] font-black uppercase tracking-[0.16em] text-fit-primary">Video hub</p>
+              <h1 className="truncate text-xl font-black leading-none text-fit-text dark:text-white">Swipe up for the next move.</h1>
             </div>
+            <span className="shrink-0 rounded-full bg-fit-text px-3 py-1.5 text-[10px] font-black text-white dark:bg-white dark:text-fit-ink" aria-live="polite">
+              {videos.length ? `${Math.min(activeIndex + 1, videos.length)} / ${videos.length}` : "0 clips"}
+            </span>
+          </div>
 
-            <div data-testid="video-chip-bar" className="flex gap-2 overflow-x-auto px-1 pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-              <CategoryChip label="All" count={allVideos.length} active={category === "All"} onClick={() => chooseCategory("All")} />
-              {visibleCategories.map((item) => (
-                <CategoryChip
-                  key={item}
-                  label={item}
-                  count={categoryCounts[normalizeCategory(item)] ?? 0}
-                  active={normalizeCategory(category) === normalizeCategory(item)}
-                  onClick={() => chooseCategory(item)}
-                />
-              ))}
-            </div>
+          <div data-testid="video-chip-bar" className="flex gap-2 overflow-x-auto px-1 pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            <CategoryChip label="All" count={allVideos.length} active={category === "All"} onClick={() => chooseCategory("All")} />
+            {visibleCategories.map((item) => (
+              <CategoryChip
+                key={item}
+                label={item}
+                count={categoryCounts[normalizeCategory(item)] ?? 0}
+                active={normalizeCategory(category) === normalizeCategory(item)}
+                onClick={() => chooseCategory(item)}
+              />
+            ))}
           </div>
         </div>
 
-        <div className="mx-auto mt-3 grid max-w-[430px] snap-y snap-mandatory gap-3">
+        <div className="relative min-h-0 flex-1 pb-2">
           {videos.length === 0 ? (
             <EmptyCategory category={category} onSelect={chooseCategory} />
-          ) : videos.map((video) => (
-            <VideoFeedCard
-              key={video.id}
-              video={video}
-              saved={Boolean(state?.favoriteVideoIds?.includes(video.id))}
-              onSave={() => toggleSaved(video.id)}
-              onShare={() => shareVideo(video)}
-            />
-          ))}
-          {videos.length > 0 && (
-            <p className="rounded-[22px] bg-fit-muted p-4 text-center text-xs font-bold text-fit-mutedText dark:bg-white/5 dark:text-white/60">
-              More FitGoal coach videos are on the way.
-            </p>
+          ) : (
+            <div
+              ref={feedRef}
+              data-testid="video-feed"
+              aria-label="Video feed. Swipe up or press the down arrow for the next clip."
+              className="h-full snap-y snap-mandatory overflow-y-auto overscroll-contain rounded-[28px] [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            >
+              {videos.map((video, index) => (
+                <div key={video.id} data-feed-index={index} data-video-id={video.id} className="h-full snap-start snap-always pb-2">
+                  <VideoFeedCard
+                    video={video}
+                    saved={Boolean(state?.favoriteVideoIds?.includes(video.id))}
+                    onSave={() => toggleSaved(video.id)}
+                    onShare={() => shareVideo(video)}
+                  />
+                </div>
+              ))}
+              <p className="snap-end rounded-[22px] bg-fit-muted p-4 text-center text-xs font-bold text-fit-mutedText dark:bg-white/5 dark:text-white/60">
+                You&apos;re all caught up. More FitGoal coach videos are on the way.
+              </p>
+            </div>
+          )}
+          {videos.length > 1 && (
+            <div className="absolute -right-12 top-1/2 hidden -translate-y-1/2 flex-col gap-2 md:flex">
+              <button type="button" onClick={() => step(-1)} disabled={activeIndex === 0} aria-label="Previous video" className="grid h-10 w-10 place-items-center rounded-full bg-fit-muted text-fit-text disabled:opacity-40 dark:bg-white/10 dark:text-white"><ChevronUp size={18} /></button>
+              <button type="button" onClick={() => step(1)} disabled={activeIndex >= videos.length - 1} aria-label="Next video" className="grid h-10 w-10 place-items-center rounded-full bg-fit-muted text-fit-text disabled:opacity-40 dark:bg-white/10 dark:text-white"><ChevronDown size={18} /></button>
+            </div>
           )}
         </div>
-        {toast && <p role="status" className="fixed bottom-24 left-1/2 z-50 -translate-x-1/2 rounded-full bg-fit-text px-4 py-2 text-xs font-black text-white shadow-premium dark:bg-white dark:text-fit-bg">{toast}</p>}
+        {toast && <p role="status" className="fixed bottom-24 left-1/2 z-50 -translate-x-1/2 rounded-full bg-fit-text px-4 py-2 text-xs font-black text-white shadow-premium dark:bg-white dark:text-fit-ink">{toast}</p>}
       </section>
     </AppShell>
   );
@@ -185,7 +247,7 @@ function CategoryChip({ label, count, active, onClick }: { label: string; count:
     <button
       type="button"
       onClick={onClick}
-      className={`shrink-0 rounded-full px-3 py-2 text-[11px] font-black transition-transform active:scale-95 ${active ? "bg-fit-text text-white dark:bg-white dark:text-fit-bg" : "bg-fit-muted text-fit-mutedText dark:bg-white/5 dark:text-white/60"}`}
+      className={`shrink-0 rounded-full px-3 py-2 text-[11px] font-black transition-transform active:scale-95 ${active ? "bg-fit-text text-white dark:bg-white dark:text-fit-ink" : "bg-fit-muted text-fit-mutedText dark:bg-white/5 dark:text-white/60"}`}
     >
       {label} ({count})
     </button>
@@ -194,7 +256,7 @@ function CategoryChip({ label, count, active, onClick }: { label: string; count:
 
 function VideoFeedCard({ video, saved, onSave, onShare }: { video: FitnessVideo; saved: boolean; onSave: () => void; onShare: () => void }) {
   return (
-    <article data-testid="video-card" className="relative h-[70svh] min-h-[390px] max-h-[640px] snap-start overflow-hidden rounded-[28px] bg-fit-text text-white shadow-premium">
+    <article data-testid="video-card" className="relative h-full overflow-hidden rounded-[28px] bg-fit-text text-white shadow-premium">
       <div className="absolute inset-0">
         <NativeVideoPlayer videoUrl={video.videoUrl} externalUrl={video.externalUrl} posterUrl={video.thumbnailUrl} title={video.title} />
       </div>

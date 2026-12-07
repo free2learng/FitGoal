@@ -13,8 +13,9 @@ export function NativeVideoPlayer({ videoUrl, externalUrl: rawExternalUrl, poste
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const [loading, setLoading] = useState(Boolean(videoUrl));
   const [muted, setMuted] = useState(true);
-  const [paused, setPaused] = useState(false);
+  const [paused, setPaused] = useState(true);
   const [inView, setInView] = useState(false);
+  const [progress, setProgress] = useState(0);
   const playable = Boolean(videoUrl && isNativeVideoUrl(videoUrl));
 
   useEffect(() => {
@@ -25,7 +26,9 @@ export function NativeVideoPlayer({ videoUrl, externalUrl: rawExternalUrl, poste
       ([entry]) => {
         const active = entry.isIntersecting && entry.intersectionRatio >= 0.62;
         setInView(active);
-        if (active) {
+        // People who ask their phone for less motion get clips that wait for a tap instead of autoplaying.
+        const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        if (active && !reduceMotion) {
           video.play().catch(() => undefined);
         } else {
           video.pause();
@@ -109,7 +112,6 @@ export function NativeVideoPlayer({ videoUrl, externalUrl: rawExternalUrl, poste
         src={videoUrl}
         poster={posterUrl}
         className="h-full w-full object-cover"
-        autoPlay
         muted={muted}
         playsInline
         loop
@@ -118,7 +120,15 @@ export function NativeVideoPlayer({ videoUrl, externalUrl: rawExternalUrl, poste
         onLoadedData={() => setLoading(false)}
         onPlay={() => setPaused(false)}
         onPause={() => setPaused(true)}
+        onTimeUpdate={(event) => {
+          const { currentTime, duration } = event.currentTarget;
+          setProgress(duration ? currentTime / duration : 0);
+        }}
       />
+      {/* Thin bar along the bottom showing how far through the clip you are. */}
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 z-[4] h-1 bg-white/20" aria-hidden="true">
+        <div className="h-full bg-white" style={{ width: `${Math.round(progress * 100)}%` }} />
+      </div>
       {(paused || !inView) && (
         <div className="pointer-events-none absolute inset-0 z-[3] grid place-items-center">
           <span className="grid h-16 w-16 place-items-center rounded-full bg-black/35 backdrop-blur">
