@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { Check, Flame, RefreshCcw, Sparkles, Zap } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { AchievementBadge, CalorieBalanceCard, HeroCard, HydrationTracker, MissionCard, ProteinProgressCard } from "@/components/PremiumUI";
-import { addHydrationLog, completeToday, loadState, skipToday, toggleHydrationAdjustment } from "@/lib/storage";
+import { addHydrationLog, completeToday, linkSignedInUser, loadState, skipToday, toggleHydrationAdjustment } from "@/lib/storage";
 import { dailyCalorieBudget, profileNeedsCalorieDetails } from "@/lib/calories";
 import { calorieTarget, estimateWorkoutCalories, macroTargets, planLabel, proteinTarget, todayKey, todaysWorkout, waterTargetMl } from "@/lib/generators";
 import { calculateProteinPerMeal, foodLogTotals, suggestNextMeal } from "@/lib/nutrition";
@@ -22,8 +22,17 @@ export default function DashboardPage() {
 
   useEffect(() => {
     const saved = loadState();
-    if (!saved) window.location.href = "/onboarding";
-    setState(saved);
+    if (saved) {
+      setState(saved);
+      return;
+    }
+    // New device or cleared browser: if signed in, bring the account's saved data back first.
+    void linkSignedInUser().then((linked) => {
+      if (linked?.state) setState(linked.state);
+      else window.location.href = "/onboarding";
+    }).catch(() => {
+      window.location.href = "/onboarding";
+    });
   }, []);
 
   if (!state) return null;

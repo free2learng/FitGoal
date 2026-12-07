@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ArrowRight, CheckCircle2, Cloud, LogOut, UserRound } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
-import { loadAccount, loadState, performanceSummary, saveAccount, saveState } from "@/lib/storage";
+import { linkSignedInUser, loadAccount, loadState, performanceSummary, saveAccount, saveState } from "@/lib/storage";
 import { supabase } from "@/lib/supabase/client";
 import { FitGoalAccount, FitGoalState } from "@/lib/types";
 
@@ -19,24 +19,13 @@ export default function AccountPage() {
       setState(saved);
       setAccount(saved?.account ?? loadAccount());
 
-      if (!supabase) return;
-      const { data } = await supabase.auth.getUser();
-      if (data.user) {
-        const googleAccount = saveAccount({
-          mode: "google",
-          userId: data.user.id,
-          email: data.user.email ?? undefined,
-          name: data.user.user_metadata?.full_name ?? data.user.user_metadata?.name,
-          startedAt: saved?.account?.startedAt ?? new Date().toISOString(),
-          lastSyncedAt: new Date().toISOString()
-        });
-        setAccount(googleAccount);
-        if (saved) {
-          const next = { ...saved, account: googleAccount };
-          saveState(next);
-          setState(next);
-        }
-        setMessage("Google account connected. Your FitGoal data will sync for performance analysis.");
+      const linked = await linkSignedInUser();
+      if (linked) {
+        setAccount(linked.account);
+        setState(linked.state);
+        setMessage(linked.restored
+          ? "Google account connected. Your saved FitGoal data is now on this device."
+          : "Google account connected. Your FitGoal data is saved to your account.");
       }
     }
     void init();

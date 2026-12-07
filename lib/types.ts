@@ -287,4 +287,6 @@ export type FitGoalState = {
   favoriteVideoIds?: string[];
   hydrationLogs?: HydrationLogEntry[];
   hydrationAdjustments?: Record<string, HydrationAdjustment[]>;
+  // ISO time of the last local save; used to pick the newer copy when syncing devices.
+  updatedAt?: string;
 };

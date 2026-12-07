@@ -52,7 +52,7 @@ export function loadState(): FitGoalState | null {
 }
 
 export function saveState(state: FitGoalState) {
-  const next = { ...state, account: state.account ?? loadAccount() };
+  const next = { ...state, account: state.account ?? loadAccount(), updatedAt: new Date().toISOString() };
   window.localStorage.setItem(key, JSON.stringify(next));
   void syncStateToSupabase(next);
 }
@@ -195,4 +195,90 @@ async function syncStateToSupabase(state: FitGoalState) {
     performance_summary: performanceSummary(state),
     updated_at: new Date().toISOString()
   });
+}
+
+function unionById<T extends { id: string }>(primary: T[] = [], secondary: T[] = []) {
+  const seen = new Set(primary.map((item) => item.id));
+  return [...primary, ...secondary.filter((item) => !seen.has(item.id))];
+}
+
+function unionStrings(a: string[] = [], b: string[] = []) {
+  return Array.from(new Set([...a, ...b]));
+}
+
+// Combine two copies without losing anything: used the first time a browser's data meets an account's data.
+function mergeStates(newer: FitGoalState, older: FitGoalState): FitGoalState {
+  const adjustments: Record<string, HydrationAdjustment[]> = { ...(older.hydrationAdjustments ?? {}) };
+  for (const [date, values] of Object.entries(newer.hydrationAdjustments ?? {})) {
+    adjustments[date] = Array.from(new Set([...(adjustments[date] ?? []), ...values]));
+  }
+  return {
+    ...older,
+    ...newer,
+    completedWorkoutDates: unionStrings(newer.completedWorkoutDates, older.completedWorkoutDates),
+    skippedDates: unionStrings(newer.skippedDates, older.skippedDates),
+    progress: unionById(newer.progress, older.progress).sort((a, b) => b.date.localeCompare(a.date)),
+    foodLogs: unionById(newer.foodLogs, older.foodLogs),
+    customFoods: unionById(newer.customFoods, older.customFoods),
+    favoriteFoodIds: unionStrings(newer.favoriteFoodIds, older.favoriteFoodIds),
+    favoriteVideoIds: unionStrings(newer.favoriteVideoIds, older.favoriteVideoIds),
+    hydrationLogs: unionById(newer.hydrationLogs, older.hydrationLogs),
+    hydrationAdjustments: adjustments
+  };
+}
+
+export type CloudRestoreResult = { state: FitGoalState | null; restored: boolean };
+
+// Bring the signed-in user's saved copy onto this device.
+// - Nothing on this device: use the account copy.
+// - This device already belongs to the same account: keep whichever copy was saved last.
+// - Guest data on this device meeting an account for the first time: merge both, losing nothing.
+export async function restoreFromCloud(account: FitGoalAccount): Promise<CloudRestoreResult> {
+  const local = loadState();
+  if (!supabase || account.mode !== "google" || !account.userId) return { state: local, restored: false };
+
+  const { data, error } = await supabase
+    .from("user_state_snapshots")
+    .select("state, updated_at")
+    .eq("user_id", account.userId)
+    .maybeSingle();
+  if (error || !data?.state) return { state: local, restored: false };
+
+  const cloud = { ...(data.state as FitGoalState), updatedAt: (data.state as FitGoalState).updatedAt ?? data.updated_at };
+  let next: FitGoalState;
+  if (!local) {
+    next = cloud;
+  } else if (local.account?.mode === "google" && local.account.userId === account.userId) {
+    const localTime = Date.parse(local.updatedAt ?? "") || 0;
+    const cloudTime = Date.parse(cloud.updatedAt ?? "") || 0;
+    if (localTime >= cloudTime) return { state: local, restored: false };
+    next = cloud;
+  } else {
+    next = mergeStates(local, cloud);
+  }
+
+  const withAccount = { ...next, account };
+  saveState(withAccount);
+  return { state: loadState(), restored: true };
+}
+
+// For a signed-in Google user: link this browser to the account and bring their saved data here.
+// Returns null when nobody is signed in (or Supabase is not configured).
+export async function linkSignedInUser(): Promise<{ account: FitGoalAccount; state: FitGoalState | null; restored: boolean } | null> {
+  if (!supabase) return null;
+  const { data } = await supabase.auth.getUser();
+  if (!data.user) return null;
+  const previous = loadState();
+  const account: FitGoalAccount = {
+    mode: "google",
+    userId: data.user.id,
+    email: data.user.email ?? undefined,
+    name: data.user.user_metadata?.full_name ?? data.user.user_metadata?.name,
+    startedAt: previous?.account?.startedAt ?? new Date().toISOString(),
+    lastSyncedAt: new Date().toISOString()
+  };
+  // Restore before saving anything, so this browser's copy can't overwrite the account's copy first.
+  const result = await restoreFromCloud(account);
+  saveAccount(account);
+  return { account, state: loadState(), restored: result.restored };
 }
