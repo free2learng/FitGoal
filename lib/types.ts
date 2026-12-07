@@ -198,6 +198,21 @@ export type HydrationLogEntry = {
   amountMl: number;
 };
 
+export type ActivityType = "walk" | "brisk-walk" | "hike" | "jog" | "run" | "cycle" | "swim" | "dance" | "yoga" | "other";
+export type DistanceUnit = "km" | "mi";
+
+// One logged walk, run, ride or other session. Distance is always stored in km.
+export type ActivityLogEntry = {
+  id: string;
+  date: string;
+  type: ActivityType;
+  minutes: number;
+  distanceKm?: number;
+  steps?: number;
+  calories: number;
+  loggedAt: string;
+};
+
 export type FitGoalAccount = {
   mode: AccountMode;
   guestId?: string;
@@ -287,6 +302,8 @@ export type FitGoalState = {
   favoriteVideoIds?: string[];
   hydrationLogs?: HydrationLogEntry[];
   hydrationAdjustments?: Record<string, HydrationAdjustment[]>;
+  activityLogs?: ActivityLogEntry[];
+  distanceUnit?: DistanceUnit;
   // ISO time of the last local save; used to pick the newer copy when syncing devices.
   updatedAt?: string;
 };

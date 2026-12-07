@@ -1,6 +1,6 @@
 "use client";
 
-import { FitGoalAccount, FitGoalState, FoodItem, FoodLogEntry, HydrationAdjustment, HydrationLogEntry, OnboardingProfile, PerformanceSummary, ProgressEntry } from "@/lib/types";
+import { ActivityLogEntry, DistanceUnit, FitGoalAccount, FitGoalState, FoodItem, FoodLogEntry, HydrationAdjustment, HydrationLogEntry, OnboardingProfile, PerformanceSummary, ProgressEntry } from "@/lib/types";
 import { initialProgress, todayKey } from "@/lib/generators";
 import { supabase } from "@/lib/supabase/client";
 
@@ -144,6 +144,25 @@ export function addHydrationLog(state: FitGoalState, entry: Omit<HydrationLogEnt
   return next;
 }
 
+export function addActivityLog(state: FitGoalState, entry: Omit<ActivityLogEntry, "id" | "loggedAt">) {
+  const log: ActivityLogEntry = { ...entry, id: crypto.randomUUID(), loggedAt: new Date().toISOString() };
+  const next = { ...state, activityLogs: [log, ...(state.activityLogs ?? [])] };
+  saveState(next);
+  return next;
+}
+
+export function deleteActivityLog(state: FitGoalState, entryId: string) {
+  const next = { ...state, activityLogs: (state.activityLogs ?? []).filter((entry) => entry.id !== entryId) };
+  saveState(next);
+  return next;
+}
+
+export function setDistanceUnit(state: FitGoalState, distanceUnit: DistanceUnit) {
+  const next = { ...state, distanceUnit };
+  saveState(next);
+  return next;
+}
+
 export function deleteHydrationLog(state: FitGoalState, entryId: string) {
   const next = { ...state, hydrationLogs: (state.hydrationLogs ?? []).filter((entry) => entry.id !== entryId) };
   saveState(next);
@@ -223,6 +242,7 @@ function mergeStates(newer: FitGoalState, older: FitGoalState): FitGoalState {
     favoriteFoodIds: unionStrings(newer.favoriteFoodIds, older.favoriteFoodIds),
     favoriteVideoIds: unionStrings(newer.favoriteVideoIds, older.favoriteVideoIds),
     hydrationLogs: unionById(newer.hydrationLogs, older.hydrationLogs),
+    activityLogs: unionById(newer.activityLogs, older.activityLogs),
     hydrationAdjustments: adjustments
   };
 }

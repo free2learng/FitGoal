@@ -6,6 +6,7 @@ import { Flame, Info, Play, ShieldAlert, Utensils } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { ExerciseDemoCard } from "@/components/ExerciseDemoCard";
 import { CalorieBalanceCard, ExerciseStoryCard, HeroCard } from "@/components/PremiumUI";
+import { activityTotals, logsOn } from "@/lib/activity";
 import { calculateCaloriesBurned, deficitStatus, maintenanceCalories } from "@/lib/calories";
 import { calorieTarget, todayKey } from "@/lib/generators";
 import { foodLogTotals } from "@/lib/nutrition";
@@ -51,7 +52,9 @@ export default function StubbornBellyFatKillerPage() {
   }, [profile.weightKg, program.exercises]);
 
   const plannedWorkoutCalories = exerciseCalories.reduce((sum, item) => sum + item.total, 0);
-  const workoutCaloriesBurned = state?.completedWorkoutDates.includes(today) ? plannedWorkoutCalories : 0;
+  const workoutDone = Boolean(state?.completedWorkoutDates.includes(today));
+  // Finished workout plus any walks, runs or rides logged today.
+  const workoutCaloriesBurned = (workoutDone ? plannedWorkoutCalories : 0) + activityTotals(logsOn(state?.activityLogs, today)).calories;
   const caloriesConsumed = eatenTotals.calories;
   const summary = deficitStatus({
     maintenance,
@@ -104,7 +107,7 @@ export default function StubbornBellyFatKillerPage() {
               Log food to update this dashboard
             </Link>
           )}
-          {!workoutCaloriesBurned && (
+          {!workoutDone && (
             <p className="mt-3 rounded-[20px] bg-fit-accent/15 p-3 text-sm font-bold text-fit-text dark:text-white">
               Planned workout burn: {plannedWorkoutCalories} cal. It will count here after you mark today&apos;s workout as done on the dashboard.
             </p>

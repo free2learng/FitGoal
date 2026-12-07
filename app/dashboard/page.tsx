@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Check, Flame, RefreshCcw, Sparkles, Zap } from "lucide-react";
+import { Check, Flame, Footprints, RefreshCcw, Sparkles, Zap } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { AchievementBadge, CalorieBalanceCard, HeroCard, HydrationTracker, MissionCard, ProteinProgressCard } from "@/components/PremiumUI";
 import { addHydrationLog, completeToday, linkSignedInUser, loadState, skipToday, toggleHydrationAdjustment } from "@/lib/storage";
+import { activityTotals, formatDistance, logsOn, logsThisWeek } from "@/lib/activity";
 import { dailyCalorieBudget, profileNeedsCalorieDetails } from "@/lib/calories";
 import { calorieTarget, estimateWorkoutCalories, macroTargets, planLabel, proteinTarget, todayKey, todaysWorkout, waterTargetMl } from "@/lib/generators";
 import { calculateProteinPerMeal, foodLogTotals, suggestNextMeal } from "@/lib/nutrition";
@@ -50,7 +51,12 @@ export default function DashboardPage() {
   const workoutDone = state.completedWorkoutDates.includes(today);
   // Exercise only counts once it is done; the target itself excludes workouts, so nothing is counted twice.
   const completedWorkoutCalories = workoutDone ? workoutBurn : 0;
-  const { budget, left } = dailyCalorieBudget({ target: calories, exerciseBurned: completedWorkoutCalories, eaten: eatenTotals.calories, planned: plannedTotals.calories });
+  // Walks, runs and rides logged on the Activity page also add to today's budget.
+  const activityToday = activityTotals(logsOn(state.activityLogs, today));
+  const activityWeek = activityTotals(logsThisWeek(state.activityLogs, today));
+  const distanceUnit = state.distanceUnit ?? "km";
+  const exerciseBurned = completedWorkoutCalories + activityToday.calories;
+  const { budget, left } = dailyCalorieBudget({ target: calories, exerciseBurned, eaten: eatenTotals.calories, planned: plannedTotals.calories });
   const remainingCalories = Math.max(0, left);
   const calorieStatus = left < 0
     ? `${Math.abs(left)} kcal over today's budget.`
@@ -109,10 +115,21 @@ export default function DashboardPage() {
             <RefreshCcw size={18} /> Shift plan
           </button>
         </div>
+        <Link href="/activity" className="block rounded-[30px] border border-fit-border bg-fit-surfaceElevated p-4 shadow-premium transition-transform active:scale-[0.98] dark:border-white/10 dark:bg-fit-darkElevated sm:p-5">
+          <p className="flex items-center gap-2 text-sm font-black text-fit-primary"><Footprints size={17} /> Walks, runs and rides</p>
+          <p className="mt-2 text-2xl font-black text-fit-text dark:text-white">
+            {activityToday.count ? `${activityToday.calories} kcal burned today` : "Log a walk or run"}
+          </p>
+          <p className="mt-1 text-sm font-bold text-fit-mutedText">
+            {activityToday.count
+              ? `${activityToday.minutes} min · ${formatDistance(activityToday.distanceKm, distanceUnit)} today · ${formatDistance(activityWeek.distanceKm, distanceUnit)} in the last 7 days`
+              : "Time, distance or steps. The calories are added to what you can eat today."}
+          </p>
+        </Link>
         </div>
 
         <div className="space-y-5">
-        <CalorieBalanceCard eaten={eatenTotals.calories} burned={completedWorkoutCalories} remaining={remainingCalories} status={calorieStatus} percent={caloriePercent} />
+        <CalorieBalanceCard eaten={eatenTotals.calories} burned={exerciseBurned} remaining={remainingCalories} status={calorieStatus} percent={caloriePercent} />
 
         <ProteinProgressCard eaten={eatenTotals.protein + plannedTotals.protein} target={macros.protein} perMeal={proteinPerMeal} />
 
