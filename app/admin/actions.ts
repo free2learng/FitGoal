@@ -156,8 +156,24 @@ export async function upsertVideo(formData: FormData) {
     calories_estimate: Number(formData.get("calories_estimate") || 0) || null,
     related_exercise_id: String(formData.get("related_exercise_id") || "") || null,
     related_food_id: String(formData.get("related_food_id") || "") || null,
-    like_count: Number(formData.get("like_count") || 0)
+    like_count: Number(formData.get("like_count") || 0),
+    is_published: formData.get("is_published") === "on",
+    sort_order: Number(formData.get("sort_order") || 100),
+    credit_text: String(formData.get("credit_text") || "").trim() || null,
+    source_url: urlField(formData, "source_url") || null
   });
+  if (error) throw new Error(error.message);
+  revalidatePath("/admin");
+  revalidatePath("/videos");
+}
+
+// One-tap Publish / Hide from the video list.
+export async function setVideoPublished(formData: FormData) {
+  await requireAdmin();
+  const admin = createSupabaseAdminClient();
+  const { error } = await admin.from("video_library")
+    .update({ is_published: formData.get("publish") === "true" })
+    .eq("id", String(formData.get("id")));
   if (error) throw new Error(error.message);
   revalidatePath("/admin");
   revalidatePath("/videos");

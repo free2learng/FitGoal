@@ -2,7 +2,8 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Database, Dumbbell, LogOut, Plus, Search, ShieldCheck, UsersRound, Video } from "lucide-react";
 import { logout } from "@/app/login/actions";
-import { deleteExercise, deleteFood, deleteProgram, deleteVideo, upsertExercise, upsertFood, upsertProgram, upsertVideo } from "@/app/admin/actions";
+import { deleteExercise, deleteFood, deleteProgram, deleteVideo, setVideoPublished, upsertExercise, upsertFood, upsertProgram, upsertVideo } from "@/app/admin/actions";
+import { videoFeedStatus, type VideoFeedStatus } from "@/lib/video-utils";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
@@ -117,15 +118,40 @@ function ProgramsPanel({ rows }: { rows: any[] }) {
   );
 }
 
+const videoStatusLabels: Record<VideoFeedStatus, { text: string; className: string }> = {
+  live: { text: "Live in app", className: "bg-fit-success/20 text-[#0b0f18]" },
+  hidden: { text: "Hidden", className: "bg-zinc-200 text-zinc-600" },
+  "needs-direct-link": { text: "Not shown: needs a direct .mp4 / .webm link", className: "bg-fit-warning/30 text-[#0b0f18]" }
+};
+
 function VideosPanel({ rows }: { rows: any[] }) {
+  // Same order as the app's feed: lower "Order" number first, newest first on ties.
+  const ordered = [...rows].sort((a, b) => (a.sort_order ?? 100) - (b.sort_order ?? 100));
   return (
-    <AdminGrid title="Video hub" form={<VideoForm />}>
-      {rows.map((video) => (
-        <AdminRow key={video.id} title={video.title} meta={`${video.category} / ${video.body_part} - ${video.duration_seconds}s - ${video.difficulty}`}>
-          <VideoForm video={video} compact />
-          <DeleteButton action={deleteVideo} id={video.id} label="Delete video" />
-        </AdminRow>
-      ))}
+    <AdminGrid title="Video hub" note="Clips marked Live in app appear in the Videos feed in this order. The 10 built-in demo clips always appear after them." form={<VideoForm />}>
+      {ordered.map((video) => {
+        const status = videoFeedStatus(video);
+        const published = video.is_published !== false;
+        return (
+          <div key={video.id} className="grid gap-2">
+            <div className="flex flex-wrap items-center gap-2 px-1">
+              {/* Small preview from any thumbnail host, so a plain img tag is used instead of next/image. */}
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              {video.thumbnail_url && <img src={video.thumbnail_url} alt="" className="h-12 w-12 rounded-[12px] object-cover" />}
+              <span className={`rounded-full px-3 py-1 text-xs font-black ${videoStatusLabels[status].className}`}>{videoStatusLabels[status].text}</span>
+              <form action={setVideoPublished}>
+                <input type="hidden" name="id" value={video.id} />
+                <input type="hidden" name="publish" value={published ? "false" : "true"} />
+                <button className="h-8 rounded-[12px] bg-zinc-100 px-3 text-xs font-black">{published ? "Hide from app" : "Publish"}</button>
+              </form>
+            </div>
+            <AdminRow title={video.title} meta={`Order ${video.sort_order ?? 100} · ${video.category} / ${video.body_part} - ${video.duration_seconds}s - ${video.difficulty}`}>
+              <VideoForm video={video} compact />
+              <DeleteButton action={deleteVideo} id={video.id} label="Delete video" />
+            </AdminRow>
+          </div>
+        );
+      })}
     </AdminGrid>
   );
 }
@@ -263,7 +289,14 @@ function VideoForm({ video, compact = false }: { video?: any; compact?: boolean 
         <Input name="duration_seconds" label="Seconds" type="number" defaultValue={video?.duration_seconds ?? 60} />
         <Input name="coach_name" label="Coach" defaultValue={video?.coach_name ?? "FitGoal Coach"} />
         <Input name="like_count" label="Likes" type="number" defaultValue={video?.like_count ?? 0} />
+        <Input name="sort_order" label="Order (lower shows first)" type="number" defaultValue={video?.sort_order ?? 100} />
+        <label className="flex items-center gap-2 self-end pb-3 text-sm font-black">
+          <input type="checkbox" name="is_published" defaultChecked={video ? video.is_published !== false : true} className="h-5 w-5" />
+          Published
+        </label>
       </div>
+      <Input name="credit_text" label="Credit line (who made it, licence)" defaultValue={video?.credit_text ?? ""} placeholder="Video by Jane Doe, CC BY 4.0" />
+      <Input name="source_url" label="Credit link" defaultValue={video?.source_url ?? ""} />
       <Input name="thumbnail_url" label="Thumbnail URL" defaultValue={video?.thumbnail_url} />
       <Input name="video_url" label="Direct video URL (.mp4/.webm)" defaultValue={video?.video_url} placeholder="Supabase Storage public URL" />
       <Input name="external_url" label="Optional YouTube fallback URL" defaultValue={video?.external_url ?? ""} />

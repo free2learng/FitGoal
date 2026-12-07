@@ -37,3 +37,22 @@ export function youtubeExternalUrl(url: string) {
   const id = embed.split("/embed/")[1];
   return `https://www.youtube.com/watch?v=${id}`;
 }
+
+// The feed only plays real, direct video files. Old placeholder links (MDN sample clips and the
+// bulk-uploaded demo clips that were assigned to unrelated titles) are treated as "no video yet".
+export function isPublishableVideoUrl(url: string | undefined | null) {
+  const value = url ?? "";
+  if (!/\.(mp4|webm|ogg)(\?.*)?$/i.test(value)) return false;
+  if (value.includes("interactive-examples.mdn.mozilla.net")) return false;
+  if (value.includes("upload.wikimedia.org") || value.includes("/fitgoal-videos/open-source/")) return false;
+  return true;
+}
+
+export type VideoFeedStatus = "live" | "hidden" | "needs-direct-link";
+
+// Why a video_library row is, or is not, in the app's feed. Used by the feed and shown to admins.
+export function videoFeedStatus(row: { is_published?: boolean | null; video_url?: string | null }): VideoFeedStatus {
+  if (row.is_published === false) return "hidden";
+  if (!isPublishableVideoUrl(row.video_url)) return "needs-direct-link";
+  return "live";
+}

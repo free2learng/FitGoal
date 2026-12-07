@@ -279,6 +279,9 @@ export type FitnessVideo = {
   // Attribution shown under the video, e.g. for Creative Commons clips.
   creditText?: string;
   sourceUrl?: string;
+  // Gallery management (set in /admin). Missing means published, default order.
+  isPublished?: boolean;
+  sortOrder?: number;
 };
 
 export type ProgressEntry = {

@@ -7,20 +7,16 @@ import { AppShell } from "@/components/AppShell";
 import { NativeVideoPlayer } from "@/components/NativeVideoPlayer";
 import { openSourceVideos } from "@/lib/open-video-sources";
 import { videoCategories } from "@/lib/video-data";
+import { videoFeedStatus } from "@/lib/video-utils";
 import { loadState, toggleFavoriteVideo } from "@/lib/storage";
 import { supabase } from "@/lib/supabase/client";
 import { FitGoalState, FitnessVideo, VideoCategory } from "@/lib/types";
 
 type CategoryFilter = VideoCategory | "All";
 
-// Only real, playable clips appear in the feed. Old placeholder links (MDN sample clips and the
-// bulk-uploaded demo clips that were assigned to unrelated titles) are treated as "no video yet".
+// Only published, real, playable clips appear in the feed (same rule the admin page shows).
 function isPublishableVideo(video: FitnessVideo) {
-  const url = video.videoUrl ?? "";
-  if (!/\.(mp4|webm|ogg)(\?.*)?$/i.test(url)) return false;
-  if (url.includes("interactive-examples.mdn.mozilla.net")) return false;
-  if (url.includes("upload.wikimedia.org") || url.includes("/fitgoal-videos/open-source/")) return false;
-  return true;
+  return videoFeedStatus({ is_published: video.isPublished, video_url: video.videoUrl }) === "live";
 }
 
 function normalizeCategory(value: string) {
@@ -76,7 +72,11 @@ export default function VideosPage() {
         caloriesEstimate: item.calories_estimate ?? undefined,
         relatedExerciseId: item.related_exercise_id ?? undefined,
         relatedFoodId: item.related_food_id ?? undefined,
-        likeCount: item.like_count ?? 0
+        likeCount: item.like_count ?? 0,
+        creditText: item.credit_text ?? undefined,
+        sourceUrl: item.source_url ?? undefined,
+        isPublished: item.is_published ?? true,
+        sortOrder: item.sort_order ?? 100
       })));
     }
     void loadVideos();
@@ -84,7 +84,9 @@ export default function VideosPage() {
 
   const allVideos = useMemo(() => {
     const remoteIds = new Set(remoteVideos.map((video) => video.id));
-    return [...remoteVideos.filter(isPublishableVideo), ...openSourceVideos.filter((video) => !remoteIds.has(video.id))];
+    // Admin clips first, in the admin's order (lower number first; ties keep newest first), then the built-in demo clips.
+    const ordered = remoteVideos.filter(isPublishableVideo).sort((a, b) => (a.sortOrder ?? 100) - (b.sortOrder ?? 100));
+    return [...ordered, ...openSourceVideos.filter((video) => !remoteIds.has(video.id))];
   }, [remoteVideos]);
 
   const categoryCounts = useMemo(() => {
