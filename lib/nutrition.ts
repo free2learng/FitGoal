@@ -86,16 +86,27 @@ export function searchFoods(foods: FoodItem[], query: string, category: string) 
     .map((item) => item.food);
 }
 
-export function suggestNextMeal(remainingCalories: number, proteinStillNeeded: number) {
-  const suggestions = [
-    { name: "Greek yogurt + banana", calories: 251, protein: 21 },
-    { name: "Chicken breast + rice", calories: 403, protein: 41 },
-    { name: "Tuna sandwich", calories: 312, protein: 33 },
-    { name: "Tofu bowl", calories: 385, protein: 24 },
-    { name: "Cottage cheese + oats", calories: 354, protein: 30 }
-  ];
+type MealIdea = { name: string; calories: number; protein: number; vegetarian: boolean };
 
-  return suggestions.find((meal) => meal.calories <= remainingCalories && meal.protein >= Math.min(20, proteinStillNeeded)) ?? suggestions[0];
+const mealIdeas: MealIdea[] = [
+  { name: "Greek yogurt + banana", calories: 251, protein: 21, vegetarian: true },
+  { name: "Cottage cheese + oats", calories: 354, protein: 30, vegetarian: true },
+  { name: "Tofu bowl", calories: 385, protein: 24, vegetarian: true },
+  { name: "Two-egg omelette + toast", calories: 330, protein: 22, vegetarian: true },
+  { name: "Lentil soup + roll", calories: 360, protein: 18, vegetarian: true },
+  { name: "Tuna sandwich", calories: 312, protein: 33, vegetarian: false },
+  { name: "Chicken breast + rice", calories: 403, protein: 41, vegetarian: false },
+  { name: "Salmon + potatoes + greens", calories: 520, protein: 36, vegetarian: false }
+];
+
+// A meal that fits what is left today, favouring protein when protein is behind.
+// Returns null when there is too little left to suggest a meal.
+export function suggestNextMeal(remainingCalories: number, proteinStillNeeded: number, vegetarian = false) {
+  if (remainingCalories < 200) return null;
+  const options = mealIdeas.filter((meal) => (!vegetarian || meal.vegetarian) && meal.calories <= remainingCalories);
+  if (!options.length) return null;
+  const wantsProtein = proteinStillNeeded >= 20;
+  return [...options].sort((a, b) => wantsProtein ? b.protein - a.protein : b.calories - a.calories)[0];
 }
 
 export function calculateProteinPerMeal({ dailyProteinGoal, mealsPerDay }: { dailyProteinGoal: number; mealsPerDay: number }) {

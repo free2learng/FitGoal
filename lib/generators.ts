@@ -82,7 +82,7 @@ export function progressPercent(state: FitGoalState) {
 }
 
 export function dietPlan(profile: OnboardingProfile) {
-  return mealPlanFor(profile.dietPreference, profile.goal);
+  return mealPlanFor(profile.dietPreference, profile.goal, calorieTarget(profile));
 }
 
 export function initialProgress(profile: OnboardingProfile): ProgressEntry[] {

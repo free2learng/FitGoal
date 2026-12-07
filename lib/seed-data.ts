@@ -144,20 +144,25 @@ const balancedMeals: MealDay[] = [
   { day: 7, title: "Reset Day", calories: 1950, protein: 126, meals: [{ name: "Cottage cheese bowl", calories: 390, protein: 34 }, { name: "Chicken pesto sandwich", calories: 650, protein: 42 }, { name: "Cod, rice, vegetables", calories: 680, protein: 44 }, { name: "Fruit and nuts", calories: 230, protein: 6 }] }
 ];
 
-export function mealPlanFor(preference: DietPreference, goal: Goal): MealDay[] {
-  const multiplier = goal === "fat-loss" ? 0.85 : goal === "muscle-gain" ? 1.12 : 1;
+// When dailyCalories is given, each day is scaled so it adds up to the user's own target.
+export function mealPlanFor(preference: DietPreference, goal: Goal, dailyCalories?: number): MealDay[] {
+  const goalMultiplier = goal === "fat-loss" || goal === "belly-fat-reduction" ? 0.85 : goal === "muscle-gain" ? 1.12 : 1;
   const proteinBoost = preference === "high-protein" ? 18 : preference === "vegetarian" ? -5 : 0;
-  return balancedMeals.map((day) => ({
-    ...day,
-    calories: Math.round(day.calories * multiplier),
-    protein: day.protein + proteinBoost,
-    meals: day.meals.map((meal) => ({
+  return balancedMeals.map((day) => {
+    const multiplier = dailyCalories ? dailyCalories / day.calories : goalMultiplier;
+    const meals = day.meals.map((meal) => ({
       ...meal,
       name: preference === "vegetarian" ? meal.name.replace(/Chicken|Turkey|Salmon|Tuna|Lean beef|Shrimp|Cod/g, "Tofu") : meal.name,
       calories: Math.round(meal.calories * multiplier),
-      protein: Math.max(6, meal.protein + Math.round(proteinBoost / 4))
-    }))
-  }));
+      protein: Math.max(6, Math.round(meal.protein * multiplier) + Math.round(proteinBoost / 4))
+    }));
+    return {
+      ...day,
+      meals,
+      calories: meals.reduce((sum, meal) => sum + meal.calories, 0),
+      protein: meals.reduce((sum, meal) => sum + meal.protein, 0)
+    };
+  });
 }
 
 export function workoutFor(level: FitnessLevel, goal: Goal): Workout {

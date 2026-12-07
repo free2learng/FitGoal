@@ -6,8 +6,8 @@ import { Check, Coffee, Heart, Plus, Star, Trash2, Utensils, Wand2 } from "lucid
 import { AppShell } from "@/components/AppShell";
 import { NumberStepper } from "@/components/NumberStepper";
 import { FoodLogButton, FoodSearchCard, HeroCard, ToastNotification } from "@/components/PremiumUI";
-import { todayKey } from "@/lib/generators";
-import { foodLogTotals, foodToLogBase, scaleFoodLog, searchFoods } from "@/lib/nutrition";
+import { proteinTarget, todayKey } from "@/lib/generators";
+import { calculateProteinPerMeal, foodLogTotals, foodToLogBase, mealProteinStatus, mealTotalsByType, scaleFoodLog, searchFoods } from "@/lib/nutrition";
 import { mealTemplates, nutritionFoods } from "@/lib/program-data";
 import { addFoodLog, convertPlannedFood, deleteFoodLog, loadState, saveCustomFood, toggleFavoriteFood } from "@/lib/storage";
 import { FitGoalState, FoodCategory, FoodItem, FoodLogEntry, FoodLogStatus, MealType } from "@/lib/types";
@@ -92,6 +92,13 @@ export default function FoodLibraryPage() {
   const eatenLogs = todaysLogs.filter((entry) => entry.status === "eaten");
   const plannedLogs = todaysLogs.filter((entry) => entry.status === "planned");
   const topLoggedFoods = todaysLogs.slice(0, 5);
+  // Per-meal protein check for main meals (snacks and drinks are not rated).
+  const proteinPerMeal = state ? calculateProteinPerMeal({ dailyProteinGoal: proteinTarget(state.profile), mealsPerDay: 4 }) : 0;
+  const mealRatings = state
+    ? mealTotalsByType(todaysLogs.filter((entry) => entry.status === "eaten"), ["breakfast", "lunch", "dinner", "post-workout"])
+      .filter((meal) => meal.count > 0)
+      .map((meal) => ({ ...meal, status: mealProteinStatus(meal.totals.protein, proteinPerMeal) }))
+    : [];
   const eatenTotals = foodLogTotals(eatenLogs);
   const plannedTotals = foodLogTotals(plannedLogs);
   const favoriteIds = state?.favoriteFoodIds ?? [];
@@ -244,6 +251,11 @@ export default function FoodLibraryPage() {
           body="Search, tap, done. Your dashboard updates the second you log a meal or drink."
           tone="secondary"
           icon={<Utensils size={24} />}
+          action={
+            <Link href="/nutrition/meal-plan" className="inline-flex h-12 items-center justify-center gap-2 rounded-[20px] bg-white px-5 text-sm font-black text-fit-bg transition-transform active:scale-95">
+              See my 7-day meal plan
+            </Link>
+          }
         />
 
         <FoodSearchCard query={query} onQueryChange={setQuery}>
@@ -310,6 +322,16 @@ export default function FoodLibraryPage() {
             <Macro label="Carbs" value={`${foodLogTotals(todaysLogs).carbs}g`} />
             <Macro label="Fats" value={`${foodLogTotals(todaysLogs).fats}g`} />
           </div>
+          {mealRatings.length > 0 && (
+            <ul className="mt-3 space-y-1.5" aria-label="Protein by meal">
+              {mealRatings.map((meal) => (
+                <li key={meal.mealType} className="flex items-center justify-between gap-2 rounded-[18px] bg-fit-muted px-3 py-2 text-xs font-black dark:bg-white/5">
+                  <span className="capitalize text-fit-text dark:text-white">{meal.mealType.replace("-", " ")} · {meal.totals.protein} g protein</span>
+                  <span className={meal.status === "Low protein meal" ? "text-fit-mutedText" : "text-fit-primary"}>{meal.status}</span>
+                </li>
+              ))}
+            </ul>
+          )}
           <div className="mt-3 space-y-2">
             {topLoggedFoods.length === 0 ? (
               <p className="rounded-[22px] bg-fit-muted p-3 text-sm font-semibold text-fit-mutedText dark:bg-white/5">Logged foods will appear here immediately.</p>
