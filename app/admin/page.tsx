@@ -80,7 +80,7 @@ function AdminTab({ href, active, icon, label }: { href: string; active: boolean
 
 function FoodsPanel({ rows }: { rows: any[] }) {
   return (
-    <AdminGrid title="Food database" form={<FoodForm />}>
+    <AdminGrid title="Food database" note="Shows in the app's Food page on next open. Using the ID of a built-in food replaces it." form={<FoodForm />}>
       {rows.map((food) => (
         <AdminRow key={food.id} title={food.name} meta={`${food.category} / ${food.subcategory} - ${food.calories} cal - ${food.protein}g protein`}>
           <FoodForm food={food} compact />
@@ -93,7 +93,7 @@ function FoodsPanel({ rows }: { rows: any[] }) {
 
 function ExercisesPanel({ rows, programs }: { rows: any[]; programs: any[] }) {
   return (
-    <AdminGrid title="Exercise database" form={<ExerciseForm programs={programs} />}>
+    <AdminGrid title="Exercise database" note="Exercises in the stubborn-belly-fat-killer program show on the app's Plan page. Using the same name as a built-in exercise replaces it." form={<ExerciseForm programs={programs} />}>
       {rows.map((exercise) => (
         <AdminRow key={exercise.id} title={exercise.name} meta={`${exercise.difficulty} - ${exercise.sets} sets - MET ${exercise.met_value}`}>
           <ExerciseForm exercise={exercise} programs={programs} compact />
@@ -106,7 +106,7 @@ function ExercisesPanel({ rows, programs }: { rows: any[]; programs: any[] }) {
 
 function ProgramsPanel({ rows }: { rows: any[] }) {
   return (
-    <AdminGrid title="Workout programs" form={<ProgramForm />}>
+    <AdminGrid title="Workout programs" note="Title, subtitle, deficit, weekly estimate and safety note for stubborn-belly-fat-killer show on the app's Plan page." form={<ProgramForm />}>
       {rows.map((program) => (
         <AdminRow key={program.id} title={program.title} meta={`${program.goal} / ${program.level}`}>
           <ProgramForm program={program} compact />
@@ -153,12 +153,13 @@ function UsersPanel({ rows }: { rows: any[] }) {
   );
 }
 
-function AdminGrid({ title, form, children }: { title: string; form: React.ReactNode; children: React.ReactNode }) {
+function AdminGrid({ title, note, form, children }: { title: string; note?: string; form: React.ReactNode; children: React.ReactNode }) {
   return (
     <section className="grid gap-5 lg:grid-cols-[360px_1fr]">
       <aside className="rounded-[32px] bg-white p-5 shadow-premium">
         <h2 className="text-2xl font-black">{title}</h2>
         <p className="mt-1 text-sm font-bold text-zinc-500">Add new, or paste an existing ID to update.</p>
+        {note && <p className="mt-2 rounded-[16px] bg-fit-accent/20 p-3 text-xs font-bold text-[#0b0f18]">{note}</p>}
         <div className="mt-4">{form}</div>
       </aside>
       <div className="grid gap-3">{children}</div>

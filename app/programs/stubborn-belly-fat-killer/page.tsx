@@ -7,6 +7,7 @@ import { AppShell } from "@/components/AppShell";
 import { ExerciseDemoCard } from "@/components/ExerciseDemoCard";
 import { CalorieBalanceCard, ExerciseStoryCard, HeroCard } from "@/components/PremiumUI";
 import { activityTotals, logsOn } from "@/lib/activity";
+import { loadAdminProgram } from "@/lib/admin-content";
 import { calculateCaloriesBurned, deficitStatus, maintenanceCalories } from "@/lib/calories";
 import { calorieTarget, todayKey } from "@/lib/generators";
 import { foodLogTotals } from "@/lib/nutrition";
@@ -27,12 +28,15 @@ const fallbackProfile: OnboardingProfile = {
 export default function StubbornBellyFatKillerPage() {
   const [state, setState] = useState<FitGoalState | null>(null);
 
+  // Start with the built-in program, then swap in any admin edits (title, notes, added or changed exercises).
+  const [program, setProgram] = useState(stubbornBellyFatKillerProgram);
+
   useEffect(() => {
     setState(loadState());
+    void loadAdminProgram(stubbornBellyFatKillerProgram).then(setProgram);
   }, []);
 
   const profile = state?.profile ?? fallbackProfile;
-  const program = stubbornBellyFatKillerProgram;
   const today = todayKey();
   const maintenance = maintenanceCalories(profile);
   const intakeTarget = calorieTarget({ ...profile, goal: "belly-fat-reduction" });

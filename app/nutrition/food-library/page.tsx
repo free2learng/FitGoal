@@ -8,6 +8,7 @@ import { NumberStepper } from "@/components/NumberStepper";
 import { FoodLogButton, FoodSearchCard, HeroCard, ToastNotification } from "@/components/PremiumUI";
 import { proteinTarget, todayKey } from "@/lib/generators";
 import { calculateProteinPerMeal, foodLogTotals, foodToLogBase, mealProteinStatus, mealTotalsByType, scaleFoodLog, searchFoods } from "@/lib/nutrition";
+import { loadAdminFoods, mergeFoods } from "@/lib/admin-content";
 import { mealTemplates, nutritionFoods } from "@/lib/program-data";
 import { addFoodLog, convertPlannedFood, deleteFoodLog, loadState, saveCustomFood, toggleFavoriteFood } from "@/lib/storage";
 import { FitGoalState, FoodCategory, FoodItem, FoodLogEntry, FoodLogStatus, MealType } from "@/lib/types";
@@ -82,12 +83,16 @@ export default function FoodLibraryPage() {
   const [loggedFoods, setLoggedFoods] = useState<Record<string, number>>({});
   const [toast, setToast] = useState<string | null>(null);
 
+  // Foods added or edited by an admin in /admin (empty until they load, or if Supabase is unreachable).
+  const [adminFoods, setAdminFoods] = useState<FoodItem[]>([]);
+
   useEffect(() => {
     setState(loadState());
+    void loadAdminFoods().then(setAdminFoods);
   }, []);
 
   const today = todayKey();
-  const allFoods = useMemo(() => [...nutritionFoods, ...(state?.customFoods ?? [])], [state?.customFoods]);
+  const allFoods = useMemo(() => [...mergeFoods(nutritionFoods, adminFoods), ...(state?.customFoods ?? [])], [adminFoods, state?.customFoods]);
   const todaysLogs = (state?.foodLogs ?? []).filter((entry) => entry.date === today);
   const eatenLogs = todaysLogs.filter((entry) => entry.status === "eaten");
   const plannedLogs = todaysLogs.filter((entry) => entry.status === "planned");
