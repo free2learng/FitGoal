@@ -129,6 +129,12 @@ export default function AccountPage() {
           <p className="mt-3 text-sm leading-6 text-zinc-600">Google users sync a secure snapshot for analysis. Guest users can still use FitGoal, but data stays in this browser.</p>
         </article>
 
+        {state && (
+          <Link href="/onboarding" className="flex h-12 items-center justify-center rounded-lg border border-zinc-200 text-sm font-black text-ink">
+            Edit my details
+          </Link>
+        )}
+
         <Link href={state ? "/dashboard" : "/onboarding"} className="flex h-12 items-center justify-center rounded-lg bg-leaf text-sm font-black text-white">
           {state ? "Back to dashboard" : "Start setup"}
         </Link>

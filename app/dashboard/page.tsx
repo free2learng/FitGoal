@@ -1,10 +1,12 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Check, Flame, RefreshCcw, Sparkles, Zap } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { AchievementBadge, CalorieBalanceCard, HeroCard, HydrationTracker, MissionCard, ProteinProgressCard } from "@/components/PremiumUI";
 import { addHydrationLog, completeToday, loadState, skipToday } from "@/lib/storage";
+import { dailyCalorieBudget, profileNeedsCalorieDetails } from "@/lib/calories";
 import { calorieTarget, estimateWorkoutCalories, macroTargets, planLabel, proteinTarget, todayKey, todaysWorkout } from "@/lib/generators";
 import { calculateProteinPerMeal, foodLogTotals } from "@/lib/nutrition";
 import { FitGoalState } from "@/lib/types";
@@ -31,18 +33,18 @@ export default function DashboardPage() {
   const todaysHydrationLogs = (state.hydrationLogs ?? []).filter((entry) => entry.date === today);
   const workoutBurn = estimateWorkoutCalories(workout, state.profile.weightKg);
   const workoutDone = state.completedWorkoutDates.includes(today);
+  // Exercise only counts once it is done; the target itself excludes workouts, so nothing is counted twice.
   const completedWorkoutCalories = workoutDone ? workoutBurn : 0;
-  const projectedNetCalories = eatenTotals.calories + plannedTotals.calories - completedWorkoutCalories - (workoutDone ? 0 : workoutBurn);
-  const actualNetCalories = eatenTotals.calories - completedWorkoutCalories;
-  const remainingCalories = Math.max(0, calories - projectedNetCalories);
-  const targetDeficit = state.profile.goal === "fat-loss" || state.profile.goal === "belly-fat-reduction" ? 400 : state.profile.goal === "muscle-gain" ? -300 : 0;
-  const deficitNow = calories - actualNetCalories;
-  const deficitStatus = state.profile.goal === "muscle-gain"
-    ? `${Math.max(0, remainingCalories)} kcal left to fuel growth.`
-    : deficitNow >= targetDeficit
-      ? "Nice. You are on track."
-      : `Burn or save ${Math.max(0, targetDeficit - deficitNow)} kcal.`;
-  const caloriePercent = Math.min(100, Math.round(((eatenTotals.calories + plannedTotals.calories) / Math.max(1, calories)) * 100));
+  const { budget, left } = dailyCalorieBudget({ target: calories, exerciseBurned: completedWorkoutCalories, eaten: eatenTotals.calories, planned: plannedTotals.calories });
+  const remainingCalories = Math.max(0, left);
+  const calorieStatus = left < 0
+    ? `${Math.abs(left)} kcal over today's budget.`
+    : state.profile.goal === "muscle-gain"
+      ? `${left} kcal left to fuel growth.`
+      : todaysFoodLogs.length
+        ? `${left} kcal left today.`
+        : `Your budget today is ${budget} kcal.`;
+  const caloriePercent = Math.min(100, Math.round(((eatenTotals.calories + plannedTotals.calories) / Math.max(1, budget)) * 100));
   const proteinPerMeal = calculateProteinPerMeal({ dailyProteinGoal: protein, mealsPerDay: 4 });
   const waterGoal = Math.round(state.profile.weightKg * 35);
   const waterLogged = todaysHydrationLogs.reduce((sum, entry) => sum + entry.amountMl, 0);
@@ -71,6 +73,12 @@ export default function DashboardPage() {
         />
         </div>
 
+        {profileNeedsCalorieDetails(state.profile) && (
+          <Link href="/onboarding" className="block rounded-[24px] border border-fit-warning/40 bg-fit-warning/15 p-4 text-sm font-bold text-fit-text dark:text-white lg:col-span-2">
+            Make your calorie numbers accurate: add your sex and daily activity. Tap to update your details.
+          </Link>
+        )}
+
         <div className="space-y-5">
         <MissionCard title={workout.title} focus={workout.focus} burn={workoutBurn} completed={workoutDone} />
         <div className="grid grid-cols-2 gap-3">
@@ -84,7 +92,7 @@ export default function DashboardPage() {
         </div>
 
         <div className="space-y-5">
-        <CalorieBalanceCard eaten={eatenTotals.calories} burned={completedWorkoutCalories} remaining={remainingCalories} status={deficitStatus} percent={caloriePercent} />
+        <CalorieBalanceCard eaten={eatenTotals.calories} burned={completedWorkoutCalories} remaining={remainingCalories} status={calorieStatus} percent={caloriePercent} />
 
         <ProteinProgressCard eaten={eatenTotals.protein + plannedTotals.protein} target={macros.protein} perMeal={proteinPerMeal} />
         </div>

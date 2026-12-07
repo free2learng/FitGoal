@@ -63,6 +63,13 @@ export function createState(profile: OnboardingProfile): FitGoalState {
   return state;
 }
 
+// Change profile answers without resetting logs, progress or workout history.
+export function updateProfile(state: FitGoalState, profile: OnboardingProfile) {
+  const next = { ...state, profile };
+  saveState(next);
+  return next;
+}
+
 export function completeToday(state: FitGoalState) {
   const today = todayKey();
   const completedWorkoutDates = Array.from(new Set([...state.completedWorkoutDates, today]));

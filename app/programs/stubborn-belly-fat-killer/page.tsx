@@ -33,8 +33,9 @@ export default function StubbornBellyFatKillerPage() {
   const profile = state?.profile ?? fallbackProfile;
   const program = stubbornBellyFatKillerProgram;
   const today = todayKey();
-  const maintenance = maintenanceCalories(profile.weightKg, profile.heightCm, profile.age, profile.fitnessLevel === "beginner" ? 1.35 : 1.5);
+  const maintenance = maintenanceCalories(profile);
   const intakeTarget = calorieTarget({ ...profile, goal: "belly-fat-reduction" });
+  const targetDeficit = Math.max(0, maintenance - intakeTarget);
   const todaysFoodLogs = (state?.foodLogs ?? []).filter((entry) => entry.date === today);
   const eatenTotals = foodLogTotals(todaysFoodLogs.filter((entry) => entry.status === "eaten"));
 
@@ -56,10 +57,10 @@ export default function StubbornBellyFatKillerPage() {
     maintenance,
     caloriesConsumed,
     workoutCaloriesBurned,
-    targetDeficit: program.targetDailyDeficit
+    targetDeficit
   });
   const dashboardStatus = todaysFoodLogs.length ? summary.status : "Log food to see your calorie deficit";
-  const remainingToEat = Math.max(0, intakeTarget - caloriesConsumed);
+  const remainingToEat = Math.max(0, intakeTarget + workoutCaloriesBurned - caloriesConsumed);
 
   return (
     <AppShell>
@@ -87,7 +88,7 @@ export default function StubbornBellyFatKillerPage() {
           burned={workoutCaloriesBurned}
           remaining={remainingToEat}
           status={dashboardStatus}
-          percent={Math.min(100, Math.round((caloriesConsumed / intakeTarget) * 100))}
+          percent={Math.min(100, Math.round((caloriesConsumed / Math.max(1, intakeTarget + workoutCaloriesBurned)) * 100))}
         />
 
         <article className="rounded-[32px] border border-fit-border bg-fit-surfaceElevated p-5 shadow-premium dark:border-white/10 dark:bg-fit-darkElevated">
@@ -96,7 +97,7 @@ export default function StubbornBellyFatKillerPage() {
             <CalorieTile label="Target" value={intakeTarget} />
             <CalorieTile label="Net" value={summary.netCalories} />
             <CalorieTile label="Deficit" value={summary.deficit} />
-            <CalorieTile label="Goal" value={program.targetDailyDeficit} />
+            <CalorieTile label="Goal" value={targetDeficit} />
           </div>
           {!todaysFoodLogs.length && (
             <Link href="/nutrition/food-library" className="mt-4 flex min-h-12 items-center justify-center rounded-[20px] bg-fit-text px-4 text-sm font-black text-white transition-transform active:scale-95 dark:bg-white dark:text-fit-bg">

@@ -2,6 +2,8 @@ export type Goal = "fat-loss" | "belly-fat-reduction" | "muscle-gain" | "mainten
 export type FitnessLevel = "beginner" | "intermediate" | "athletic";
 export type Equipment = "none" | "dumbbells" | "gym";
 export type DietPreference = "balanced" | "high-protein" | "vegetarian";
+export type Sex = "female" | "male";
+export type ActivityLevel = "sedentary" | "light" | "active" | "very-active";
 export type WorkoutType = "upper-body" | "lower-body" | "full-body" | "leg-day" | "cardio" | "hiit" | "swimming" | "incline-walk" | "treadmill-run" | "mobility";
 
 export type OnboardingProfile = {
@@ -12,6 +14,9 @@ export type OnboardingProfile = {
   fitnessLevel: FitnessLevel;
   equipment: Equipment;
   dietPreference: DietPreference;
+  // Optional so profiles saved before these questions existed still load.
+  sex?: Sex;
+  activityLevel?: ActivityLevel;
 };
 
 export type Exercise = {

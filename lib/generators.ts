@@ -1,13 +1,10 @@
+import { calculateCaloriesBurned, dailyCalorieTarget } from "@/lib/calories";
 import { mealPlanFor } from "@/lib/seed-data";
 import { FitGoalState, Goal, HydrationAdjustment, OnboardingProfile, ProgressEntry, Workout } from "@/lib/types";
 import { weeklyWorkoutPlan } from "@/lib/workout-plans";
 
 export function calorieTarget(profile: OnboardingProfile) {
-  const base = 10 * profile.weightKg + 6.25 * profile.heightCm - 5 * profile.age + 5;
-  const activity = profile.fitnessLevel === "beginner" ? 1.35 : profile.fitnessLevel === "intermediate" ? 1.5 : 1.7;
-  const maintenance = base * activity;
-  const target = profile.goal === "fat-loss" || profile.goal === "belly-fat-reduction" ? maintenance - 400 : profile.goal === "muscle-gain" ? maintenance + 300 : maintenance;
-  return Math.round(target / 25) * 25;
+  return dailyCalorieTarget(profile);
 }
 
 export function proteinTarget(profile: OnboardingProfile) {
@@ -74,7 +71,7 @@ export function estimateWorkoutCalories(workout: Workout, weightKg: number) {
   };
   const intensityBoost = workout.intensity === "hard" ? 1.12 : workout.intensity === "easy" ? 0.9 : 1;
   const met = (workout.workoutType ? metByType[workout.workoutType] : 5) * intensityBoost;
-  return Math.round((met * weightKg * workout.durationMinutes) / 60);
+  return calculateCaloriesBurned({ userWeightKg: weightKg, metValue: met, durationMinutes: workout.durationMinutes });
 }
 
 export function progressPercent(state: FitGoalState) {
