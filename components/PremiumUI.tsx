@@ -54,14 +54,14 @@ export function HeroCard({ eyebrow, title, body, action, tone = "primary", icon 
       <div className="absolute -bottom-16 left-10 h-36 w-36 rounded-full bg-black/10 blur-2xl" />
       <div className="relative">
         <div className="flex items-start justify-between gap-4">
-          <div>
+          <div className="min-w-0">
             {eyebrow && <p className="text-xs font-black uppercase tracking-[0.18em] opacity-75">{eyebrow}</p>}
-            <h1 className="mt-2 text-[clamp(2.05rem,10vw,3.6rem)] font-black leading-[0.92] tracking-normal">{title}</h1>
+            <h1 className="mt-2 text-[clamp(2.05rem,10vw,3.6rem)] font-black leading-[0.92] tracking-normal break-words">{title}</h1>
           </div>
           {icon && <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-white/20 backdrop-blur">{icon}</span>}
         </div>
         {body && <p className="mt-4 max-w-[26rem] text-sm font-bold leading-6 opacity-80">{body}</p>}
-        {action && <div className="mt-5">{action}</div>}
+        {action && <div className="mt-5 min-w-0">{action}</div>}
       </div>
     </section>
   );
@@ -104,12 +104,12 @@ export function MissionCard({ title, focus, burn, completed, href = "/workouts/t
   return (
     <article className="rounded-[30px] border border-fit-border bg-fit-surfaceElevated p-4 shadow-premium dark:border-white/10 dark:bg-fit-darkElevated sm:rounded-[34px] sm:p-5">
       <div className="flex flex-col items-start justify-between gap-4 min-[390px]:flex-row">
-        <div>
+        <div className="min-w-0">
           <p className="flex items-center gap-2 text-sm font-black text-fit-primary dark:text-fit-accent"><Sparkles size={17} /> Today&apos;s mission</p>
-          <h2 className="mt-3 text-[clamp(1.8rem,8vw,2.35rem)] font-black leading-none text-fit-text dark:text-white">{title}</h2>
+          <h2 className="mt-3 text-[clamp(1.8rem,8vw,2.35rem)] font-black leading-none text-fit-text break-words dark:text-white">{title}</h2>
           <p className="mt-2 text-sm font-bold leading-6 text-fit-mutedText dark:text-white/60">{focus}</p>
         </div>
-        <ProgressRing value={completed ? 100 : 18} label={completed ? "100" : "Go"} sublabel={completed ? "done" : "start"} tone={completed ? "success" : "primary"} />
+        <div className="shrink-0"><ProgressRing value={completed ? 100 : 18} label={completed ? "100" : "Go"} sublabel={completed ? "done" : "start"} tone={completed ? "success" : "primary"} /></div>
       </div>
       <div className="mt-5 flex flex-col gap-3 rounded-[24px] bg-fit-muted p-3 dark:bg-white/5 min-[390px]:flex-row min-[390px]:items-center min-[390px]:justify-between">
         <p className="text-sm font-black text-fit-text dark:text-white">{burn} kcal estimated burn</p>
@@ -125,7 +125,7 @@ export function CalorieBalanceCard({ eaten, burned, remaining, status, percent }
   return (
     <article className="rounded-[30px] border border-fit-border bg-fit-surfaceElevated p-4 shadow-premium dark:border-white/10 dark:bg-fit-darkElevated sm:rounded-[34px] sm:p-5">
       <div className="flex flex-col items-start justify-between gap-4 min-[390px]:flex-row min-[390px]:items-center">
-        <div>
+        <div className="min-w-0">
           <p className="flex items-center gap-2 text-sm font-black text-fit-danger"><Flame size={17} /> Calorie balance</p>
           <h2 className="mt-2 text-2xl font-black leading-tight text-fit-text dark:text-white">{status}</h2>
         </div>
@@ -146,7 +146,7 @@ export function ProteinProgressCard({ eaten, target, perMeal }: { eaten: number;
   return (
     <article className="rounded-[30px] border border-fit-border bg-fit-surfaceElevated p-4 shadow-premium dark:border-white/10 dark:bg-fit-darkElevated sm:rounded-[34px] sm:p-5">
       <div className="flex flex-col items-start justify-between gap-4 min-[390px]:flex-row min-[390px]:items-center">
-        <div>
+        <div className="min-w-0">
           <p className="flex items-center gap-2 text-sm font-black text-fit-primary"><Target size={17} /> Protein goal</p>
           <h2 className="mt-2 text-2xl font-black text-fit-text dark:text-white">You&apos;re {remaining}g away.</h2>
           <p className="mt-1 text-sm font-bold text-fit-mutedText dark:text-white/55">Aim for around {perMeal}g protein per meal today.</p>
@@ -170,7 +170,7 @@ export function HydrationTracker({ logged, target, onAdd }: { logged: number; ta
       <div className="absolute bottom-0 left-0 h-20 w-full bg-gradient-to-t from-fit-accent/25 to-transparent transition-all duration-700" style={{ transform: `translateY(${100 - percent}%)` }} />
       <div className="relative">
         <div className="flex flex-col items-start justify-between gap-4 min-[390px]:flex-row">
-          <div>
+          <div className="min-w-0">
             <p className="flex items-center gap-2 text-sm font-black text-fit-secondary"><Droplets size={17} /> Hydration</p>
             <h2 className="mt-2 text-2xl font-black text-fit-text dark:text-white">{remaining}ml left</h2>
             <p className="mt-1 text-sm font-bold text-fit-mutedText dark:text-white/55">{logged}ml logged of {target}ml.</p>
@@ -201,9 +201,9 @@ export function HydrationTracker({ logged, target, onAdd }: { logged: number; ta
 
 export function AchievementBadge({ label, detail, icon = <Sparkles size={16} /> }: { label: string; detail: string; icon?: ReactNode }) {
   return (
-    <div className="inline-flex min-w-[150px] items-center gap-3 rounded-[22px] border border-fit-border bg-fit-surfaceElevated px-3 py-3 shadow-sm dark:border-white/10 dark:bg-white/5">
-      <span className="grid h-9 w-9 place-items-center rounded-2xl bg-fit-accent text-fit-bg">{icon}</span>
-      <span>
+    <div className="inline-flex min-w-0 max-w-full flex-1 basis-[150px] items-center sm:min-w-[150px] sm:flex-none gap-3 rounded-[22px] border border-fit-border bg-fit-surfaceElevated px-3 py-3 shadow-sm dark:border-white/10 dark:bg-white/5">
+      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-2xl bg-fit-accent text-fit-bg">{icon}</span>
+      <span className="min-w-0">
         <span className="block text-sm font-black text-fit-text dark:text-white">{label}</span>
         <span className="block text-xs font-bold text-fit-mutedText dark:text-white/50">{detail}</span>
       </span>

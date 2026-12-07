@@ -77,7 +77,7 @@ export default function DashboardPage() {
 
   return (
     <AppShell>
-      <section className="mx-auto grid w-full max-w-5xl gap-5 px-4 pb-8 pt-5 sm:px-5 lg:grid-cols-2">
+      <section className="mx-auto grid w-full max-w-5xl grid-cols-1 gap-5 px-4 pb-8 pt-5 sm:px-5 lg:grid-cols-2 [&>*]:min-w-0">
         <div className="space-y-5 lg:col-span-2">
         <HeroCard
           eyebrow={planLabel(state.profile.goal)}
@@ -85,7 +85,7 @@ export default function DashboardPage() {
           body={`Mission: ${workout.dayTheme ?? workout.focus}. ${todaysFoodLogs.length ? "Your food log is live." : "Log your first meal to tune the plan."}`}
           icon={<Zap size={24} />}
           action={
-            <div className="flex gap-2 overflow-x-auto pb-1">
+            <div className="flex flex-wrap gap-2">
               <AchievementBadge label={`${streak}-day streak`} detail="keep the glow" icon={<Sparkles size={16} />} />
               <AchievementBadge label="Energy check" detail="quick mood soon" icon={<Flame size={16} />} />
             </div>

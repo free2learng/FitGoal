@@ -56,6 +56,11 @@ body {
   overflow-x: hidden;
 }
 
+/* Long words (titles, food names, emails) wrap instead of pushing the page wider than the screen. */
+h1, h2, h3, h4, p, li, dd {
+  overflow-wrap: break-word;
+}
+
 input[type="number"]::-webkit-outer-spin-button,
 input[type="number"]::-webkit-inner-spin-button {
   margin: 0;

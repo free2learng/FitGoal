@@ -19,7 +19,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </Link>
           </div>
         </header>
-        <div className="flex-1">{children}</div>
+        <div className="min-w-0 flex-1">{children}</div>
         <BottomNav />
       </div>
     </main>
