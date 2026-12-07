@@ -20,8 +20,11 @@ export default function HomePage() {
             <div className="rounded-[20px] bg-fit-warning/25 p-3">Meals</div>
             <div className="rounded-[20px] bg-fit-success/20 p-3">Progress</div>
           </div>
-          <Link href="/account" className="flex h-14 items-center justify-center gap-2 rounded-[24px] bg-fit-text px-5 text-base font-black text-white transition-transform active:scale-95 dark:bg-white dark:text-fit-bg">
+          <Link href="/dashboard" className="flex h-14 items-center justify-center gap-2 rounded-[24px] bg-fit-text px-5 text-base font-black text-white transition-transform active:scale-95 dark:bg-white dark:text-fit-bg">
             Start FitGoal <ArrowRight size={20} />
+          </Link>
+          <Link href="/account" className="block text-center text-sm font-bold text-fit-mutedText underline-offset-4 hover:underline">
+            Already have an account? Sign in
           </Link>
         </div>
       </section>

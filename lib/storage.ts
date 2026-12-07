@@ -80,7 +80,7 @@ export function skipToday(state: FitGoalState) {
 }
 
 export function addProgress(state: FitGoalState, entry: Omit<ProgressEntry, "id">) {
-  const next = { ...state, progress: [{ ...entry, id: crypto.randomUUID() }, ...state.progress].slice(0, 10) };
+  const next = { ...state, progress: [{ ...entry, id: crypto.randomUUID() }, ...state.progress].sort((a, b) => b.date.localeCompare(a.date)) };
   saveState(next);
   return next;
 }
