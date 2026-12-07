@@ -102,7 +102,7 @@ export default function DashboardPage() {
         <div className="space-y-5">
         <MissionCard title={workout.title} focus={workout.focus} burn={workoutBurn} completed={workoutDone} />
         <div className="grid grid-cols-2 gap-3">
-          <button onClick={() => setState(completeToday(state))} className="flex h-14 items-center justify-center gap-2 rounded-[24px] bg-fit-success text-sm font-black text-fit-bg shadow-premium transition-transform active:scale-95">
+          <button onClick={() => setState(completeToday(state))} className="flex h-14 items-center justify-center gap-2 rounded-[24px] bg-fit-success text-sm font-black text-fit-ink shadow-premium transition-transform active:scale-95">
             <Check size={18} /> Mission done
           </button>
           <button onClick={() => setState(skipToday(state))} className="flex h-14 items-center justify-center gap-2 rounded-[24px] border border-fit-border bg-fit-surfaceElevated text-sm font-black text-fit-text shadow-sm transition-transform active:scale-95 dark:border-white/10 dark:bg-fit-darkElevated dark:text-white">
@@ -137,7 +137,7 @@ export default function DashboardPage() {
           {waterOptions.map((option) => {
             const active = effectiveWaterAdjustments.includes(option.id);
             return (
-              <button key={option.id} type="button" aria-pressed={active} onClick={() => setState(toggleHydrationAdjustment(state, today, option.id))} className={`rounded-full px-4 py-2 text-xs font-black transition-transform active:scale-95 ${active ? "bg-fit-secondary text-fit-bg" : "bg-fit-muted text-fit-mutedText dark:bg-white/5 dark:text-white/60"}`}>
+              <button key={option.id} type="button" aria-pressed={active} onClick={() => setState(toggleHydrationAdjustment(state, today, option.id))} className={`rounded-full px-4 py-2 text-xs font-black transition-transform active:scale-95 ${active ? "bg-fit-secondary text-fit-ink" : "bg-fit-muted text-fit-mutedText dark:bg-white/5 dark:text-white/60"}`}>
                 {option.label}
               </button>
             );

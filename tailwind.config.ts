@@ -18,6 +18,8 @@ const config: Config = {
           darkSurface: "var(--fit-dark-surface)",
           darkElevated: "var(--fit-dark-elevated)",
           text: "var(--fit-text)",
+          // Fixed dark text for bright buttons and chips; stays dark in light and dark mode.
+          ink: "#0b0f18",
           primary: "var(--fit-primary)",
           secondary: "var(--fit-secondary)",
           accent: "var(--fit-accent)",

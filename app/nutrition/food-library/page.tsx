@@ -252,7 +252,7 @@ export default function FoodLibraryPage() {
           tone="secondary"
           icon={<Utensils size={24} />}
           action={
-            <Link href="/nutrition/meal-plan" className="inline-flex h-12 items-center justify-center gap-2 rounded-[20px] bg-white px-5 text-sm font-black text-fit-bg transition-transform active:scale-95">
+            <Link href="/nutrition/meal-plan" className="inline-flex h-12 items-center justify-center gap-2 rounded-[20px] bg-white px-5 text-sm font-black text-fit-ink transition-transform active:scale-95">
               See my 7-day meal plan
             </Link>
           }
@@ -309,8 +309,8 @@ export default function FoodLibraryPage() {
           </div>
 
           <div className="mt-3 grid grid-cols-2 gap-2">
-            <button type="button" onClick={() => setStatus("eaten")} className={`h-12 rounded-[20px] text-sm font-black transition-transform active:scale-95 ${status === "eaten" ? "bg-fit-success text-fit-bg" : "border border-fit-border text-fit-text dark:border-white/10 dark:text-white"}`}>Eaten</button>
-            <button type="button" onClick={() => setStatus("planned")} className={`h-12 rounded-[20px] text-sm font-black transition-transform active:scale-95 ${status === "planned" ? "bg-fit-accent text-fit-bg" : "border border-fit-border text-fit-text dark:border-white/10 dark:text-white"}`}>Planned</button>
+            <button type="button" onClick={() => setStatus("eaten")} className={`h-12 rounded-[20px] text-sm font-black transition-transform active:scale-95 ${status === "eaten" ? "bg-fit-success text-fit-ink" : "border border-fit-border text-fit-text dark:border-white/10 dark:text-white"}`}>Eaten</button>
+            <button type="button" onClick={() => setStatus("planned")} className={`h-12 rounded-[20px] text-sm font-black transition-transform active:scale-95 ${status === "planned" ? "bg-fit-accent text-fit-ink" : "border border-fit-border text-fit-text dark:border-white/10 dark:text-white"}`}>Planned</button>
           </div>
         </FoodSearchCard>
 
@@ -437,7 +437,7 @@ function FoodChip({ food, logged, onPick, onLog, state, onState }: { food: FoodI
         <button onClick={() => onLog(food)} disabled={!state || logged} className="flex-1 disabled:opacity-90">
           <FoodLogButton logged={logged} disabled={!state || logged} />
         </button>
-        {state && <button onClick={() => onState(toggleFavoriteFood(state, food.id))} className={`grid h-11 w-11 place-items-center rounded-[18px] ${isFavorite ? "bg-fit-warning text-fit-bg" : "bg-fit-surface text-fit-mutedText dark:bg-white/10"}`} aria-label="Favourite food"><Star size={15} /></button>}
+        {state && <button onClick={() => onState(toggleFavoriteFood(state, food.id))} className={`grid h-11 w-11 place-items-center rounded-[18px] ${isFavorite ? "bg-fit-warning text-fit-ink" : "bg-fit-surface text-fit-mutedText dark:bg-white/10"}`} aria-label="Favourite food"><Star size={15} /></button>}
       </div>
     </div>
   );
@@ -479,7 +479,7 @@ function FoodSearchRow({ food, selected, favorite, logged, onPick, onLog, state,
         <button onClick={() => onLog(food, { multiplier: Number.isFinite(quantity) && quantity > 0 ? quantity : 1 })} disabled={!state || logged} className="disabled:opacity-90">
           <FoodLogButton logged={logged} disabled={!state || logged}>Log</FoodLogButton>
         </button>
-        {state && <button onClick={() => onState(toggleFavoriteFood(state, food.id))} className={`grid h-11 place-items-center rounded-[18px] ${favorite ? "bg-fit-warning text-fit-bg" : "bg-white text-fit-mutedText dark:bg-white/10"}`} aria-label="Favourite food"><Star size={16} /></button>}
+        {state && <button onClick={() => onState(toggleFavoriteFood(state, food.id))} className={`grid h-11 place-items-center rounded-[18px] ${favorite ? "bg-fit-warning text-fit-ink" : "bg-white text-fit-mutedText dark:bg-white/10"}`} aria-label="Favourite food"><Star size={16} /></button>}
       </div>
     </div>
   );
@@ -552,7 +552,7 @@ function LogSummary({ title, logs, totals, state, onChange, planned = false }: {
                 <p className="text-sm font-semibold text-fit-mutedText">{log.calories} cal - {log.protein}g protein - {log.source}</p>
               </div>
               <div className="flex gap-2">
-                {planned && state && <button onClick={() => onChange(convertPlannedFood(state, log.id))} className="grid h-10 w-10 place-items-center rounded-[16px] bg-fit-success text-fit-bg" aria-label="Mark eaten"><Check size={16} /></button>}
+                {planned && state && <button onClick={() => onChange(convertPlannedFood(state, log.id))} className="grid h-10 w-10 place-items-center rounded-[16px] bg-fit-success text-fit-ink" aria-label="Mark eaten"><Check size={16} /></button>}
                 {state && <button onClick={() => onChange(deleteFoodLog(state, log.id))} className="grid h-10 w-10 place-items-center rounded-[16px] bg-fit-surfaceElevated text-fit-mutedText dark:bg-fit-darkElevated" aria-label="Delete food"><Trash2 size={16} /></button>}
               </div>
             </div>

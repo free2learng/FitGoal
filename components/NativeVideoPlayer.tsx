@@ -83,7 +83,7 @@ export function NativeVideoPlayer({ videoUrl, externalUrl: rawExternalUrl, poste
                 href={externalUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="mx-auto mt-4 inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-xs font-black text-fit-bg transition-transform active:scale-95"
+                className="mx-auto mt-4 inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-xs font-black text-fit-ink transition-transform active:scale-95"
               >
                 Watch elsewhere <ExternalLink size={14} />
               </a>

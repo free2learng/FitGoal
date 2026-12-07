@@ -202,11 +202,11 @@ function VideoFeedCard({ video, saved, onSave, onShare }: { video: FitnessVideo;
 
       <div className="absolute left-3 top-3 z-10 flex max-w-[calc(100%-6.5rem)] flex-wrap gap-1.5">
         <span className="rounded-full bg-black/38 px-2.5 py-1 text-[10px] font-black uppercase tracking-[0.08em] backdrop-blur">{video.category}</span>
-        <span className="rounded-full bg-fit-accent px-2.5 py-1 text-[10px] font-black text-fit-bg">{video.difficulty}</span>
+        <span className="rounded-full bg-fit-accent px-2.5 py-1 text-[10px] font-black text-fit-ink">{video.difficulty}</span>
       </div>
 
       <div className="absolute right-3 top-1/2 z-10 flex -translate-y-1/2 flex-col gap-2">
-        <button onClick={onSave} className={`grid min-h-10 w-10 place-items-center rounded-full backdrop-blur-xl transition-transform active:scale-95 ${saved ? "bg-fit-success text-fit-bg" : "bg-black/35 text-white"}`} aria-label={saved ? "Saved video" : "Save video"}>
+        <button onClick={onSave} className={`grid min-h-10 w-10 place-items-center rounded-full backdrop-blur-xl transition-transform active:scale-95 ${saved ? "bg-fit-success text-fit-ink" : "bg-black/35 text-white"}`} aria-label={saved ? "Saved video" : "Save video"}>
           {saved ? <Bookmark size={16} fill="currentColor" /> : <Plus size={17} />}
         </button>
         <ActionButton label="Share" icon={<Share2 size={15} />} onClick={onShare} />

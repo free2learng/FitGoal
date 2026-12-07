@@ -71,7 +71,7 @@ export default function StubbornBellyFatKillerPage() {
           body={program.subtitle}
           tone="danger"
           icon={<Flame size={24} />}
-          action={<Link href="#timeline" className="inline-flex h-12 items-center justify-center gap-2 rounded-[20px] bg-white px-5 text-sm font-black text-fit-bg transition-transform active:scale-95"><Play size={16} fill="currentColor" /> Start timeline</Link>}
+          action={<Link href="#timeline" className="inline-flex h-12 items-center justify-center gap-2 rounded-[20px] bg-white px-5 text-sm font-black text-fit-ink transition-transform active:scale-95"><Play size={16} fill="currentColor" /> Start timeline</Link>}
         />
 
         <article className="rounded-[30px] border border-fit-warning/30 bg-fit-warning/15 p-4">

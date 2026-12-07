@@ -11,10 +11,10 @@ type TokenTone = "primary" | "secondary" | "accent" | "success" | "warning" | "d
 
 const toneClasses: Record<TokenTone, string> = {
   primary: "from-fit-primary to-fit-secondary text-white",
-  secondary: "from-fit-secondary to-fit-accent text-fit-bg",
-  accent: "from-fit-accent to-fit-warning text-fit-bg",
-  success: "from-fit-success to-fit-accent text-fit-bg",
-  warning: "from-fit-warning to-fit-accent text-fit-bg",
+  secondary: "from-fit-secondary to-fit-accent text-fit-ink",
+  accent: "from-fit-accent to-fit-warning text-fit-ink",
+  success: "from-fit-success to-fit-accent text-fit-ink",
+  warning: "from-fit-warning to-fit-accent text-fit-ink",
   danger: "from-fit-danger to-fit-warning text-white"
 };
 
@@ -188,7 +188,7 @@ export function HydrationTracker({ logged, target, onAdd }: { logged: number; ta
             </div>
             <div className="mt-4 grid gap-2 min-[390px]:grid-cols-[1fr_auto] min-[390px]:items-end">
               <NumberStepper label="Custom water" value={customAmount} onChange={setCustomAmount} min={50} max={2500} step={50} unit="ml" />
-              <button onClick={() => onAdd(customAmount)} className="h-14 rounded-[22px] bg-fit-secondary px-5 text-sm font-black text-fit-bg transition-transform active:scale-95">
+              <button onClick={() => onAdd(customAmount)} className="h-14 rounded-[22px] bg-fit-secondary px-5 text-sm font-black text-fit-ink transition-transform active:scale-95">
                 Add
               </button>
             </div>
@@ -202,7 +202,7 @@ export function HydrationTracker({ logged, target, onAdd }: { logged: number; ta
 export function AchievementBadge({ label, detail, icon = <Sparkles size={16} /> }: { label: string; detail: string; icon?: ReactNode }) {
   return (
     <div className="inline-flex min-w-0 max-w-full flex-1 basis-[150px] items-center sm:min-w-[150px] sm:flex-none gap-3 rounded-[22px] border border-fit-border bg-fit-surfaceElevated px-3 py-3 shadow-sm dark:border-white/10 dark:bg-white/5">
-      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-2xl bg-fit-accent text-fit-bg">{icon}</span>
+      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-2xl bg-fit-accent text-fit-ink">{icon}</span>
       <span className="min-w-0">
         <span className="block text-sm font-black text-fit-text dark:text-white">{label}</span>
         <span className="block text-xs font-bold text-fit-mutedText dark:text-white/50">{detail}</span>
@@ -225,7 +225,7 @@ export function FoodSearchCard({ query, onQueryChange, children }: { query: stri
 
 export function FoodLogButton({ logged, disabled, children = "Log" }: { logged: boolean; disabled?: boolean; children?: ReactNode }) {
   return (
-    <span className={`inline-flex h-11 w-full items-center justify-center gap-2 rounded-[18px] text-sm font-black transition-all duration-300 ${logged ? "scale-[1.02] bg-fit-success text-fit-bg shadow-[0_0_0_6px_rgba(82,224,161,0.14)]" : "bg-fit-text text-white active:scale-95 dark:bg-white dark:text-fit-bg"} ${disabled ? "opacity-80" : ""}`}>
+    <span className={`inline-flex h-11 w-full items-center justify-center gap-2 rounded-[18px] text-sm font-black transition-all duration-300 ${logged ? "scale-[1.02] bg-fit-success text-fit-ink shadow-[0_0_0_6px_rgba(82,224,161,0.14)]" : "bg-fit-text text-white active:scale-95 dark:bg-white dark:text-fit-bg"} ${disabled ? "opacity-80" : ""}`}>
       {logged ? <><Check size={16} /> Logged</> : children}
     </span>
   );
@@ -261,7 +261,7 @@ export function ExerciseStoryCard({ name, meta, calories, difficulty, muscles, a
 export function ToastNotification({ message }: { message: string }) {
   return (
     <div className="fixed bottom-24 left-5 right-5 z-50 mx-auto flex max-w-md animate-toast-in items-center gap-3 rounded-[24px] bg-fit-text px-4 py-4 text-sm font-black text-white shadow-premium dark:bg-white dark:text-fit-bg">
-      <span className="grid h-8 w-8 place-items-center rounded-full bg-fit-success text-fit-bg"><Check size={17} /></span>
+      <span className="grid h-8 w-8 place-items-center rounded-full bg-fit-success text-fit-ink"><Check size={17} /></span>
       {message}
     </div>
   );

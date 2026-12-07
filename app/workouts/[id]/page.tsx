@@ -103,7 +103,7 @@ export default function WorkoutPage() {
                     <button onClick={() => setActiveTimer(activeTimer === exercise.name ? null : exercise.name)} className="flex h-11 items-center justify-center gap-2 rounded-[18px] bg-fit-text text-sm font-black text-white transition-transform active:scale-95 dark:bg-white dark:text-fit-bg">
                       <Play size={15} /> {activeTimer === exercise.name ? `${exercise.restSeconds}s rest` : "Start timer"}
                     </button>
-                    <button onClick={() => setCompletedSets((sets) => ({ ...sets, [exercise.name]: Math.min(exercise.sets, (sets[exercise.name] ?? 0) + 1) }))} className="flex h-11 items-center justify-center gap-2 rounded-[18px] bg-fit-success text-sm font-black text-fit-bg transition-transform active:scale-95">
+                    <button onClick={() => setCompletedSets((sets) => ({ ...sets, [exercise.name]: Math.min(exercise.sets, (sets[exercise.name] ?? 0) + 1) }))} className="flex h-11 items-center justify-center gap-2 rounded-[18px] bg-fit-success text-sm font-black text-fit-ink transition-transform active:scale-95">
                       <Check size={15} /> {completedSets[exercise.name] ?? 0}/{exercise.sets}
                     </button>
                   </div>
