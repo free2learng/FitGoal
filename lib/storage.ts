@@ -1,11 +1,21 @@
 "use client";
 
-import { ActivityLogEntry, DistanceUnit, FitGoalAccount, FitGoalState, FoodItem, FoodLogEntry, HydrationAdjustment, HydrationLogEntry, OnboardingProfile, PerformanceSummary, ProgressEntry } from "@/lib/types";
+import { ActivityLogEntry, DailyCheckIn, DistanceUnit, FitGoalAccount, FitGoalState, FoodItem, FoodLogEntry, HydrationAdjustment, HydrationLogEntry, OnboardingProfile, PerformanceSummary, ProgressEntry } from "@/lib/types";
 import { initialProgress, todayKey } from "@/lib/generators";
 import { supabase } from "@/lib/supabase/client";
 
 const key = "fitgoal-state";
 const accountKey = "fitgoal-account";
+let syncTimer: number | null = null;
+
+function safeSetItem(storageKey: string, value: string) {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(storageKey, value);
+  } catch {
+    // Ignore private-browsing or storage quota errors so the UI keeps responding.
+  }
+}
 
 function createGuestAccount(): FitGoalAccount {
   return {
@@ -17,18 +27,24 @@ function createGuestAccount(): FitGoalAccount {
 
 export function loadAccount(): FitGoalAccount {
   if (typeof window === "undefined") return createGuestAccount();
-  const raw = window.localStorage.getItem(accountKey);
-  if (!raw) {
+  try {
+    const raw = window.localStorage.getItem(accountKey);
+    if (!raw) {
+      const account = createGuestAccount();
+      safeSetItem(accountKey, JSON.stringify(account));
+      return account;
+    }
+    return JSON.parse(raw) as FitGoalAccount;
+  } catch {
     const account = createGuestAccount();
-    window.localStorage.setItem(accountKey, JSON.stringify(account));
+    safeSetItem(accountKey, JSON.stringify(account));
     return account;
   }
-  return JSON.parse(raw) as FitGoalAccount;
 }
 
 export function saveAccount(account: FitGoalAccount) {
   if (typeof window === "undefined") return account;
-  window.localStorage.setItem(accountKey, JSON.stringify(account));
+  safeSetItem(accountKey, JSON.stringify(account));
   const saved = loadState();
   if (saved) saveState({ ...saved, account });
   return account;
@@ -36,25 +52,44 @@ export function saveAccount(account: FitGoalAccount) {
 
 export function loadState(): FitGoalState | null {
   if (typeof window === "undefined") return null;
-  const raw = window.localStorage.getItem(key);
-  if (!raw) return null;
-  const parsed = JSON.parse(raw) as FitGoalState;
-  return {
-    ...parsed,
-    account: parsed.account ?? loadAccount(),
-    foodLogs: parsed.foodLogs ?? [],
-    customFoods: parsed.customFoods ?? [],
-    favoriteFoodIds: parsed.favoriteFoodIds ?? [],
-    favoriteVideoIds: parsed.favoriteVideoIds ?? [],
-    hydrationLogs: parsed.hydrationLogs ?? [],
-    hydrationAdjustments: parsed.hydrationAdjustments ?? {}
-  };
+  try {
+    const raw = window.localStorage.getItem(key);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as FitGoalState;
+    if (!parsed || !parsed.profile) return null;
+    return {
+      ...parsed,
+      account: parsed.account ?? loadAccount(),
+      completedWorkoutDates: parsed.completedWorkoutDates ?? [],
+      skippedDates: parsed.skippedDates ?? [],
+      progress: parsed.progress ?? [],
+      foodLogs: parsed.foodLogs ?? [],
+      customFoods: parsed.customFoods ?? [],
+      favoriteFoodIds: parsed.favoriteFoodIds ?? [],
+      favoriteVideoIds: parsed.favoriteVideoIds ?? [],
+      hydrationLogs: parsed.hydrationLogs ?? [],
+      hydrationAdjustments: parsed.hydrationAdjustments ?? {},
+      workoutSetProgress: parsed.workoutSetProgress ?? {},
+      dailyCheckIns: parsed.dailyCheckIns ?? {}
+    };
+  } catch {
+    return null;
+  }
 }
 
 export function saveState(state: FitGoalState) {
   const next = { ...state, account: state.account ?? loadAccount(), updatedAt: new Date().toISOString() };
-  window.localStorage.setItem(key, JSON.stringify(next));
-  void syncStateToSupabase(next);
+  safeSetItem(key, JSON.stringify(next));
+  scheduleSyncToSupabase(next);
+}
+
+function scheduleSyncToSupabase(state: FitGoalState) {
+  if (typeof window === "undefined" || !supabase || state.account?.mode !== "google") return;
+  if (syncTimer !== null) window.clearTimeout(syncTimer);
+  syncTimer = window.setTimeout(() => {
+    syncTimer = null;
+    void syncStateToSupabase(state);
+  }, 600);
 }
 
 export function createState(profile: OnboardingProfile): FitGoalState {
@@ -86,8 +121,54 @@ export function skipToday(state: FitGoalState) {
   return next;
 }
 
+export function uncompleteToday(state: FitGoalState) {
+  const today = todayKey();
+  const next = { ...state, completedWorkoutDates: state.completedWorkoutDates.filter((date) => date !== today) };
+  saveState(next);
+  return next;
+}
+
+export function saveWorkoutSetProgress(state: FitGoalState, date: string, setsByExercise: Record<string, number>) {
+  const next = {
+    ...state,
+    workoutSetProgress: {
+      ...(state.workoutSetProgress ?? {}),
+      [date]: setsByExercise
+    }
+  };
+  saveState(next);
+  return next;
+}
+
+export function saveDailyCheckIn(state: FitGoalState, date: string, checkIn: Omit<DailyCheckIn, "updatedAt">) {
+  const next = {
+    ...state,
+    dailyCheckIns: {
+      ...(state.dailyCheckIns ?? {}),
+      [date]: { ...checkIn, updatedAt: new Date().toISOString() }
+    }
+  };
+  saveState(next);
+  return next;
+}
+
 export function addProgress(state: FitGoalState, entry: Omit<ProgressEntry, "id">) {
   const next = { ...state, progress: [{ ...entry, id: crypto.randomUUID() }, ...state.progress].sort((a, b) => b.date.localeCompare(a.date)) };
+  saveState(next);
+  return next;
+}
+
+export function updateProgressEntry(state: FitGoalState, updated: ProgressEntry) {
+  const next = {
+    ...state,
+    progress: state.progress.map((entry) => entry.id === updated.id ? updated : entry).sort((a, b) => b.date.localeCompare(a.date))
+  };
+  saveState(next);
+  return next;
+}
+
+export function deleteProgressEntry(state: FitGoalState, entryId: string) {
+  const next = { ...state, progress: state.progress.filter((entry) => entry.id !== entryId) };
   saveState(next);
   return next;
 }
@@ -243,7 +324,9 @@ function mergeStates(newer: FitGoalState, older: FitGoalState): FitGoalState {
     favoriteVideoIds: unionStrings(newer.favoriteVideoIds, older.favoriteVideoIds),
     hydrationLogs: unionById(newer.hydrationLogs, older.hydrationLogs),
     activityLogs: unionById(newer.activityLogs, older.activityLogs),
-    hydrationAdjustments: adjustments
+    hydrationAdjustments: adjustments,
+    workoutSetProgress: { ...(older.workoutSetProgress ?? {}), ...(newer.workoutSetProgress ?? {}) },
+    dailyCheckIns: { ...(older.dailyCheckIns ?? {}), ...(newer.dailyCheckIns ?? {}) }
   };
 }
 

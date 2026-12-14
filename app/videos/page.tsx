@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Bookmark, ChevronDown, ChevronUp, Plus, Share2 } from "lucide-react";
+import { Bookmark, ChevronDown, ChevronUp, Info, Plus, Share2, X } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { NativeVideoPlayer } from "@/components/NativeVideoPlayer";
 import { openSourceVideos } from "@/lib/open-video-sources";
@@ -130,6 +130,12 @@ export default function VideosPage() {
     setSharedVideoId(null);
   }, [sharedVideoId, videos]);
 
+  const step = useCallback((direction: 1 | -1) => {
+    const feed = feedRef.current;
+    if (!feed) return;
+    feed.scrollBy({ top: direction * feed.clientHeight, behavior: "smooth" });
+  }, []);
+
   // Arrow keys (or J / K) move one clip up or down on computers.
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
@@ -140,13 +146,7 @@ export default function VideosPage() {
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  });
-
-  function step(direction: 1 | -1) {
-    const feed = feedRef.current;
-    if (!feed) return;
-    feed.scrollBy({ top: direction * feed.clientHeight, behavior: "smooth" });
-  }
+  }, [step]);
 
   function chooseCategory(nextCategory: CategoryFilter) {
     setCategory(nextCategory);
@@ -180,7 +180,7 @@ export default function VideosPage() {
   return (
     <AppShell>
       {/* A fixed-height column between the header and the bottom menu: filters on top, then the swipe feed. */}
-      <section className="mx-auto flex h-[calc(100svh-146px)] w-full max-w-[460px] flex-col px-2 sm:h-[calc(100svh-154px)] sm:px-4">
+      <section className="mx-auto flex h-[calc(100svh-146px)] w-full max-w-[460px] flex-col px-2 sm:px-4 md:h-[calc(100svh-88px)]">
         <div className="shrink-0 py-2">
           <div className="mb-2 flex items-center justify-between gap-3 px-1">
             <div className="min-w-0">
@@ -220,6 +220,8 @@ export default function VideosPage() {
                 <div key={video.id} data-feed-index={index} data-video-id={video.id} className="h-full snap-start snap-always pb-2">
                   <VideoFeedCard
                     video={video}
+                    isActive={index === activeIndex}
+                    shouldLoad={Math.abs(index - activeIndex) <= 1}
                     saved={Boolean(state?.favoriteVideoIds?.includes(video.id))}
                     onSave={() => toggleSaved(video.id)}
                     onShare={() => shareVideo(video)}
@@ -256,31 +258,44 @@ function CategoryChip({ label, count, active, onClick }: { label: string; count:
   );
 }
 
-function VideoFeedCard({ video, saved, onSave, onShare }: { video: FitnessVideo; saved: boolean; onSave: () => void; onShare: () => void }) {
+function VideoFeedCard({ video, isActive, shouldLoad, saved, onSave, onShare }: { video: FitnessVideo; isActive: boolean; shouldLoad: boolean; saved: boolean; onSave: () => void; onShare: () => void }) {
+  const [tipsOpen, setTipsOpen] = useState(false);
+  const hasNotes = video.coachTips.length > 0 || video.safetyNotes.length > 0 || video.targetMuscles.length > 0;
+
   return (
     <article data-testid="video-card" className="relative h-full overflow-hidden rounded-[28px] bg-fit-text text-white shadow-premium">
       <div className="absolute inset-0">
-        <NativeVideoPlayer videoUrl={video.videoUrl} externalUrl={video.externalUrl} posterUrl={video.thumbnailUrl} title={video.title} />
+        <NativeVideoPlayer
+          videoUrl={video.videoUrl}
+          externalUrl={video.externalUrl}
+          posterUrl={video.thumbnailUrl}
+          title={video.title}
+          active={isActive}
+          shouldLoad={shouldLoad}
+        />
       </div>
-      <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/35 via-transparent to-black/90" />
+      <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/40 via-transparent to-black/90" />
 
-      <div className="absolute left-3 top-3 z-10 flex max-w-[calc(100%-6.5rem)] flex-wrap gap-1.5">
-        <span className="rounded-full bg-black/38 px-2.5 py-1 text-[10px] font-black uppercase tracking-[0.08em] backdrop-blur">{video.category}</span>
+      <div className="pointer-events-none absolute left-3 top-3 z-10 flex max-w-[calc(100%-10.5rem)] flex-wrap gap-1.5">
+        <span className="rounded-full bg-black/45 px-2.5 py-1 text-[10px] font-black uppercase tracking-[0.08em] backdrop-blur-sm">{video.category}</span>
         <span className="rounded-full bg-fit-accent px-2.5 py-1 text-[10px] font-black text-fit-ink">{video.difficulty}</span>
       </div>
 
-      <div className="absolute right-3 top-1/2 z-10 flex -translate-y-1/2 flex-col gap-2">
-        <button onClick={onSave} className={`grid min-h-10 w-10 place-items-center rounded-full backdrop-blur-xl transition-transform active:scale-95 ${saved ? "bg-fit-success text-fit-ink" : "bg-black/35 text-white"}`} aria-label={saved ? "Saved video" : "Save video"}>
+      <div className="absolute right-3 top-1/2 z-20 flex -translate-y-1/2 flex-col gap-2">
+        <button type="button" onClick={onSave} className={`grid min-h-10 w-10 place-items-center rounded-full backdrop-blur-sm transition-transform active:scale-95 ${saved ? "bg-fit-success text-fit-ink" : "bg-black/45 text-white"}`} aria-label={saved ? "Saved video" : "Save video"}>
           {saved ? <Bookmark size={16} fill="currentColor" /> : <Plus size={17} />}
         </button>
         <ActionButton label="Share" icon={<Share2 size={15} />} onClick={onShare} />
+        {hasNotes && (
+          <ActionButton label="Form tips" icon={<Info size={16} />} onClick={() => setTipsOpen((prev) => !prev)} />
+        )}
       </div>
 
-      <div className="absolute inset-x-0 bottom-0 z-10 p-3.5">
+      <div className="pointer-events-none absolute inset-x-0 bottom-12 z-10 px-3.5 pb-1">
         <div className="max-w-[calc(100%-3.5rem)]">
           <div className="min-w-0">
-            <h2 className="line-clamp-2 text-[clamp(1.1rem,4.8vw,1.45rem)] font-black leading-tight">{video.title}</h2>
-            <p className="mt-1 text-[11px] font-bold text-white/70">{[video.creditText ? null : video.coachName, video.bodyPart, video.durationSeconds > 0 ? `${Math.max(1, Math.round(video.durationSeconds / 60))} min` : null].filter(Boolean).join(" • ")}</p>
+            <h2 className="line-clamp-2 text-[clamp(1.05rem,4.5vw,1.4rem)] font-black leading-tight">{video.title}</h2>
+            <p className="mt-1 text-[11px] font-bold text-white/75">{[video.creditText ? null : video.coachName, video.bodyPart, video.durationSeconds > 0 ? `${Math.max(1, Math.round(video.durationSeconds / 60))} min` : null].filter(Boolean).join(" • ")}</p>
           </div>
 
           {(video.targetMuscles.length > 0 || Boolean(video.caloriesEstimate)) && (
@@ -291,16 +306,44 @@ function VideoFeedCard({ video, saved, onSave, onShare }: { video: FitnessVideo;
           )}
 
           {video.coachTips[0] && (
-            <p className="mt-2 line-clamp-2 text-[11px] font-bold leading-4 text-white/78">{video.coachTips[0]}</p>
+            <p className="mt-2 line-clamp-2 text-[11px] font-bold leading-4 text-white/80">{video.coachTips[0]}</p>
           )}
 
           {video.creditText && (
-            <p className="mt-2 text-[10px] font-bold leading-4 text-white/60">
+            <p className="mt-1.5 text-[10px] font-bold leading-4 text-white/65">
               {video.sourceUrl ? <a href={video.sourceUrl} target="_blank" rel="noreferrer" className="pointer-events-auto underline">{video.creditText}</a> : video.creditText}
             </p>
           )}
         </div>
       </div>
+
+      {tipsOpen && (
+        <div className="absolute inset-x-3 bottom-14 z-30 max-h-[60%] overflow-y-auto rounded-[24px] border border-white/15 bg-black/90 p-4 text-white shadow-premium backdrop-blur-md">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-xs font-black uppercase tracking-[0.12em] text-fit-accent">Coaching & safety</p>
+            <button type="button" onClick={() => setTipsOpen(false)} aria-label="Close tips" className="grid h-8 w-8 place-items-center rounded-full bg-white/10 text-white">
+              <X size={15} />
+            </button>
+          </div>
+          {video.targetMuscles.length > 0 && (
+            <p className="mt-2 text-xs font-bold text-white/75">Targets: {video.targetMuscles.join(", ")}</p>
+          )}
+          {video.coachTips.length > 0 && (
+            <ul className="mt-3 space-y-1.5 text-xs font-semibold leading-5 text-white/90">
+              {video.coachTips.map((tip) => (
+                <li key={tip}>• {tip}</li>
+              ))}
+            </ul>
+          )}
+          {video.safetyNotes.length > 0 && (
+            <div className="mt-3 rounded-[16px] bg-fit-warning/20 p-2.5 text-xs font-bold text-fit-warning">
+              {video.safetyNotes.map((note) => (
+                <p key={note}>Safety: {note}</p>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
     </article>
   );
 }

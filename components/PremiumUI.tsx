@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import type { ReactNode } from "react";
-import { Check, Droplets, Dumbbell, Flame, Home, LineChart, Play, Plus, Search, Sparkles, Target, Utensils, Video, Waves } from "lucide-react";
+import { Check, Droplets, Dumbbell, Flame, Home, LineChart, Play, Plus, Search, Sparkles, Target, Utensils, Video, Waves, X } from "lucide-react";
 import { NumberStepper } from "@/components/NumberStepper";
 
 type TokenTone = "primary" | "secondary" | "accent" | "success" | "warning" | "danger";
@@ -18,27 +18,32 @@ const toneClasses: Record<TokenTone, string> = {
   danger: "from-fit-danger to-fit-warning text-white"
 };
 
+export const navItems = [
+  { href: "/dashboard", label: "Home", icon: Home },
+  { href: "/programs/stubborn-belly-fat-killer", label: "Plan", icon: Flame },
+  { href: "/workouts/today", label: "Workout", icon: Dumbbell },
+  { href: "/nutrition/food-library", label: "Food", icon: Utensils },
+  { href: "/videos", label: "Videos", icon: Video },
+  { href: "/progress", label: "Progress", icon: LineChart }
+] as const;
+
+export function isNavItemActive(pathname: string, href: string) {
+  return pathname === href || (href !== "/dashboard" && pathname.startsWith(href.split("/").slice(0, 3).join("/")));
+}
+
 export function BottomNav() {
   const pathname = usePathname();
-  const items = [
-    { href: "/dashboard", label: "Home", icon: Home },
-    { href: "/programs/stubborn-belly-fat-killer", label: "Plan", icon: Flame },
-    { href: "/workouts/today", label: "Workout", icon: Dumbbell },
-    { href: "/nutrition/food-library", label: "Food", icon: Utensils },
-    { href: "/videos", label: "Videos", icon: Video },
-    { href: "/progress", label: "Progress", icon: LineChart }
-  ];
 
   return (
-    <nav className="sticky bottom-0 z-40 border-t border-fit-border/70 bg-fit-surface/80 px-2 py-2 shadow-[0_-16px_40px_rgba(10,15,13,0.08)] backdrop-blur-2xl dark:bg-fit-darkSurface/85 sm:px-3">
-      <div className="mx-auto grid max-w-4xl grid-cols-6 gap-1 rounded-[28px] bg-fit-muted/70 p-1 dark:bg-white/5">
-        {items.map((item) => {
-          const active = pathname === item.href || (item.href !== "/dashboard" && pathname.startsWith(item.href.split("/").slice(0, 3).join("/")));
+    <nav aria-label="Mobile navigation" className="fixed inset-x-0 bottom-0 z-40 border-t border-fit-border/80 bg-fit-surface/95 px-2 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-[0_-12px_32px_rgba(10,15,13,0.10)] backdrop-blur-md dark:bg-fit-darkSurface/95 md:hidden">
+      <div className="mx-auto grid max-w-xl grid-cols-6 gap-1 rounded-[22px] bg-fit-muted/85 p-1 dark:bg-white/5">
+        {navItems.map((item) => {
+          const active = isNavItemActive(pathname, item.href);
           const Icon = item.icon;
           return (
-            <Link key={item.href} href={item.href} className={`group flex min-h-14 min-w-0 flex-col items-center justify-center gap-1 rounded-[22px] text-[9px] font-black transition-all duration-300 active:scale-95 min-[370px]:text-[10px] sm:text-[11px] ${active ? "bg-fit-bg text-fit-primary shadow-sm dark:bg-white dark:text-fit-bg" : "text-fit-mutedText hover:bg-white/70 dark:text-white/60 dark:hover:bg-white/10"}`}>
-              <Icon size={18} className={`transition-transform duration-300 ${active ? "-translate-y-0.5 scale-110" : "group-active:scale-90"}`} />
-              <span className="truncate">{item.label}</span>
+            <Link key={item.href} href={item.href} className={`group flex min-h-12 min-w-0 flex-col items-center justify-center gap-0.5 rounded-[18px] px-1 py-1.5 text-[10px] font-black transition-all duration-200 active:scale-95 ${active ? "bg-fit-text text-white shadow-sm dark:bg-white dark:text-fit-bg" : "text-fit-mutedText hover:text-fit-text dark:text-white/65 dark:hover:text-white"}`}>
+              <Icon size={17} className={`transition-transform duration-200 ${active ? "scale-110" : "group-active:scale-90"}`} />
+              <span className="max-w-full truncate">{item.label}</span>
             </Link>
           );
         })}
@@ -47,20 +52,32 @@ export function BottomNav() {
   );
 }
 
+export function PageSkeleton() {
+  return (
+    <section className="mx-auto w-full max-w-5xl space-y-5 px-4 py-5 sm:px-5" aria-busy="true" aria-label="Loading FitGoal">
+      <div className="h-44 animate-pulse rounded-[32px] bg-fit-muted dark:bg-white/5" />
+      <div className="grid gap-5 lg:grid-cols-2">
+        <div className="h-56 animate-pulse rounded-[30px] bg-fit-muted dark:bg-white/5" />
+        <div className="h-56 animate-pulse rounded-[30px] bg-fit-muted dark:bg-white/5" />
+      </div>
+    </section>
+  );
+}
+
 export function HeroCard({ eyebrow, title, body, action, tone = "primary", icon }: { eyebrow?: string; title: string; body?: string; action?: ReactNode; tone?: TokenTone; icon?: ReactNode }) {
   return (
-    <section className={`relative overflow-hidden rounded-[30px] bg-gradient-to-br ${toneClasses[tone]} p-5 shadow-premium sm:rounded-[34px] sm:p-6`}>
-      <div className="absolute -right-12 -top-14 h-40 w-40 rounded-full bg-white/20 blur-2xl" />
-      <div className="absolute -bottom-16 left-10 h-36 w-36 rounded-full bg-black/10 blur-2xl" />
+    <section className={`relative overflow-hidden rounded-[28px] bg-gradient-to-br ${toneClasses[tone]} p-5 shadow-premium sm:rounded-[32px] sm:p-7`}>
+      <div className="absolute -right-12 -top-14 h-44 w-44 rounded-full bg-white/20 blur-2xl" />
+      <div className="absolute -bottom-16 left-10 h-40 w-40 rounded-full bg-black/15 blur-2xl" />
       <div className="relative">
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0">
-            {eyebrow && <p className="text-xs font-black uppercase tracking-[0.18em] opacity-75">{eyebrow}</p>}
-            <h1 className="mt-2 text-[clamp(2.05rem,10vw,3.6rem)] font-black leading-[0.92] tracking-normal break-words">{title}</h1>
+            {eyebrow && <p className="inline-flex items-center rounded-full bg-black/15 px-3 py-1 text-[11px] font-black uppercase tracking-[0.16em] text-white/95">{eyebrow}</p>}
+            <h1 className="mt-3 text-[clamp(2rem,7vw,3.4rem)] font-black leading-[0.95] tracking-tight break-words">{title}</h1>
           </div>
-          {icon && <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-white/20 backdrop-blur">{icon}</span>}
+          {icon && <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-white/20 ring-1 ring-white/25">{icon}</span>}
         </div>
-        {body && <p className="mt-4 max-w-[26rem] text-sm font-bold leading-6 opacity-80">{body}</p>}
+        {body && <p className="mt-3 max-w-xl text-sm font-bold leading-6 opacity-90">{body}</p>}
         {action && <div className="mt-5 min-w-0">{action}</div>}
       </div>
     </section>
@@ -216,7 +233,22 @@ export function FoodSearchCard({ query, onQueryChange, children }: { query: stri
     <article className="relative rounded-[32px] border border-fit-border bg-fit-surfaceElevated p-4 shadow-premium dark:border-white/10 dark:bg-fit-darkElevated">
       <div className="relative">
         <Search className="absolute left-4 top-4 text-fit-mutedText" size={20} />
-        <input value={query} onChange={(event) => onQueryChange(event.target.value)} placeholder="Search eggs, latte, cauliflower..." className="h-14 w-full rounded-[24px] border border-fit-border bg-fit-muted pl-12 pr-4 text-base font-black text-fit-text outline-none transition focus:border-fit-primary focus:bg-white dark:border-white/10 dark:bg-white/5 dark:text-white dark:focus:bg-white/10" />
+        <input
+          value={query}
+          onChange={(event) => onQueryChange(event.target.value)}
+          placeholder="Search eggs, latte, cauliflower..."
+          className="h-14 w-full rounded-[24px] border border-fit-border bg-fit-muted pl-12 pr-12 text-base font-black text-fit-text outline-none transition focus:border-fit-primary focus:bg-white dark:border-white/10 dark:bg-white/5 dark:text-white dark:focus:bg-white/10"
+        />
+        {query && (
+          <button
+            type="button"
+            onClick={() => onQueryChange("")}
+            aria-label="Clear food search"
+            className="absolute right-3 top-3 grid h-8 w-8 place-items-center rounded-full bg-fit-surface text-fit-mutedText transition-transform active:scale-95 dark:bg-white/10 dark:text-white"
+          >
+            <X size={16} />
+          </button>
+        )}
       </div>
       {children}
     </article>
@@ -260,8 +292,8 @@ export function ExerciseStoryCard({ name, meta, calories, difficulty, muscles, a
 
 export function ToastNotification({ message }: { message: string }) {
   return (
-    <div className="fixed bottom-24 left-5 right-5 z-50 mx-auto flex max-w-md animate-toast-in items-center gap-3 rounded-[24px] bg-fit-text px-4 py-4 text-sm font-black text-white shadow-premium dark:bg-white dark:text-fit-bg">
-      <span className="grid h-8 w-8 place-items-center rounded-full bg-fit-success text-fit-ink"><Check size={17} /></span>
+    <div role="status" className="fixed bottom-[calc(5.75rem+env(safe-area-inset-bottom))] left-5 right-5 z-50 mx-auto flex max-w-md animate-toast-in items-center gap-3 rounded-[24px] bg-fit-text px-4 py-4 text-sm font-black text-white shadow-premium dark:bg-white dark:text-fit-bg md:bottom-6">
+      <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-fit-success text-fit-ink"><Check size={17} /></span>
       {message}
     </div>
   );

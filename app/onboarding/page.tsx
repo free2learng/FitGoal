@@ -57,7 +57,13 @@ export default function OnboardingPage() {
     router.push("/dashboard");
   }
 
-  if (!ready) return null;
+  if (!ready) {
+    return (
+      <main className="min-h-screen bg-fit-bg px-3 py-3 text-fit-text sm:px-5 sm:py-6">
+        <div className="mx-auto min-h-[calc(100vh-1.5rem)] w-full max-w-3xl animate-pulse rounded-[34px] border border-fit-border bg-fit-surfaceElevated p-6 dark:border-white/10 dark:bg-fit-darkElevated" />
+      </main>
+    );
+  }
 
   const profile = existing?.profile;
 

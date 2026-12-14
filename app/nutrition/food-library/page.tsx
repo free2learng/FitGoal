@@ -91,6 +91,12 @@ export default function FoodLibraryPage() {
     void loadAdminFoods().then(setAdminFoods);
   }, []);
 
+  useEffect(() => {
+    if (!toast) return;
+    const timer = window.setTimeout(() => setToast(null), 1800);
+    return () => window.clearTimeout(timer);
+  }, [toast]);
+
   const today = todayKey();
   const allFoods = useMemo(() => [...mergeFoods(nutritionFoods, adminFoods), ...(state?.customFoods ?? [])], [adminFoods, state?.customFoods]);
   const todaysLogs = (state?.foodLogs ?? []).filter((entry) => entry.date === today);
@@ -183,7 +189,6 @@ export default function FoodLibraryPage() {
         return next;
       });
     }, 2000);
-    window.setTimeout(() => setToast(null), 1500);
   }
 
   function logTemplate(templateId: string) {
@@ -194,6 +199,7 @@ export default function FoodLibraryPage() {
     const combined = combineFoods(template.name, foods, template.tags);
     const scaled = scaleFoodLog({ date: today, status, mealType: template.mealType, servingMultiplier: 1, ...foodToLogBase(combined), source: "template" });
     updateState(addFoodLog(state, scaled));
+    setToast(`${template.name} logged to ${template.mealType}`);
   }
 
   function logCombination() {
@@ -205,6 +211,7 @@ export default function FoodLibraryPage() {
     updateState(addFoodLog(state, scaled));
     setComboIds([]);
     setComboOpen(false);
+    setToast(`Combination logged to ${mealType}`);
   }
 
   function logCustomFood(event: FormEvent<HTMLFormElement>) {
@@ -245,6 +252,7 @@ export default function FoodLibraryPage() {
     updateState(addFoodLog(withCustom, scaled));
     event.currentTarget.reset();
     setCustomOpen(false);
+    setToast(`${customFood.name} saved and logged`);
   }
 
   return (

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ArrowRight, CheckCircle2, Cloud, LogOut, UserRound } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
+import { HeroCard } from "@/components/PremiumUI";
 import { linkSignedInUser, loadAccount, loadState, performanceSummary, saveAccount, saveState } from "@/lib/storage";
 import { supabase } from "@/lib/supabase/client";
 import { FitGoalAccount, FitGoalState } from "@/lib/types";
@@ -68,65 +69,71 @@ export default function AccountPage() {
 
   return (
     <AppShell>
-      <section className="space-y-5 px-5 py-5">
-        <div className="rounded-lg bg-ink p-5 text-white">
-          <p className="text-sm font-bold text-mint">Account</p>
-          <h1 className="mt-2 text-3xl font-black tracking-normal">Save your FitGoal progress.</h1>
-          <p className="mt-3 text-sm leading-6 text-white/75">Use Google to sync performance data, or continue as a guest on this device.</p>
-        </div>
+      <section className="mx-auto w-full max-w-5xl space-y-5 px-4 py-5 sm:px-5">
+        <HeroCard
+          eyebrow="Account"
+          title="Save your FitGoal progress."
+          body="Use Google to sync performance data across all your devices, or continue as a guest on this device."
+          icon={connected ? <Cloud size={24} /> : <UserRound size={24} />}
+        />
 
-        {message && <p className="rounded-lg bg-mint/20 p-3 text-sm font-bold text-ink">{message}</p>}
+        {message && (
+          <p role="status" className="rounded-[24px] bg-fit-success/20 p-4 text-sm font-black text-fit-text dark:text-white">
+            {message}
+          </p>
+        )}
 
-        <article className="rounded-lg border border-zinc-100 bg-white p-5 shadow-sm">
+        <article className="rounded-[30px] border border-fit-border bg-fit-surfaceElevated p-5 shadow-premium dark:border-white/10 dark:bg-fit-darkElevated">
           <div className="flex items-start gap-3">
-            <span className="grid h-11 w-11 place-items-center rounded-lg bg-mint/20 text-leaf">
+            <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-fit-success/20 text-fit-text dark:text-white">
               {connected ? <Cloud size={20} /> : <UserRound size={20} />}
             </span>
-            <div>
-              <p className="text-sm font-bold text-zinc-500">Current mode</p>
-              <h2 className="mt-1 text-2xl font-black text-ink">{connected ? "Google account" : "Guest"}</h2>
-              <p className="mt-1 text-sm text-zinc-600">{connected ? account?.email : "Stored locally on this browser"}</p>
+            <div className="min-w-0">
+              <p className="text-xs font-black uppercase tracking-[0.14em] text-fit-mutedText">Current mode</p>
+              <h2 className="mt-1 text-2xl font-black text-fit-text dark:text-white">{connected ? "Google account" : "Guest"}</h2>
+              <p className="mt-1 text-sm font-semibold text-fit-mutedText">{connected ? account?.email : "Stored locally on this browser"}</p>
             </div>
           </div>
         </article>
 
-        <div className="grid gap-3">
+        <div className="grid gap-3 sm:grid-cols-2">
           {connected ? (
-            <button onClick={signOut} className="flex min-h-14 items-center justify-center gap-2 rounded-lg border border-zinc-200 px-4 text-sm font-black text-ink">
+            <button onClick={signOut} className="flex min-h-14 items-center justify-center gap-2 rounded-[22px] border border-fit-border bg-fit-surfaceElevated px-4 text-sm font-black text-fit-text transition-transform active:scale-95 dark:border-white/10 dark:bg-fit-darkElevated dark:text-white sm:col-span-2">
               <LogOut size={17} /> Sign out
             </button>
           ) : (
             <>
-              <button onClick={continueWithGoogle} className="flex min-h-14 items-center justify-center gap-2 rounded-lg bg-ink px-4 text-sm font-black text-white">
+              <button onClick={continueWithGoogle} className="flex min-h-14 items-center justify-center gap-2 rounded-[22px] bg-fit-text px-4 text-sm font-black text-white transition-transform active:scale-95 dark:bg-white dark:text-fit-bg">
                 Continue with Google <ArrowRight size={18} />
               </button>
-              <button onClick={continueAsGuest} className="flex min-h-14 items-center justify-center gap-2 rounded-lg border border-zinc-200 px-4 text-sm font-black text-ink">
+              <button onClick={continueAsGuest} className="flex min-h-14 items-center justify-center gap-2 rounded-[22px] border border-fit-border bg-fit-surfaceElevated px-4 text-sm font-black text-fit-text transition-transform active:scale-95 dark:border-white/10 dark:bg-fit-darkElevated dark:text-white">
                 Use as guest
               </button>
             </>
           )}
         </div>
 
-        <article className="rounded-lg border border-zinc-100 bg-white p-5 shadow-sm">
-          <p className="flex items-center gap-2 text-sm font-bold text-leaf"><CheckCircle2 size={17} /> Performance data saved</p>
-          <div className="mt-4 grid grid-cols-2 gap-3">
+        <article className="rounded-[30px] border border-fit-border bg-fit-surfaceElevated p-5 shadow-premium dark:border-white/10 dark:bg-fit-darkElevated">
+          <p className="flex items-center gap-2 text-sm font-black text-fit-primary"><CheckCircle2 size={17} /> Performance data saved</p>
+          <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
             <Stat label="Food logs" value={summary?.totalFoodLogs ?? 0} />
             <Stat label="Hydration logs" value={summary?.totalHydrationLogs ?? 0} />
             <Stat label="Workouts done" value={summary?.workoutsCompleted ?? 0} />
             <Stat label="Avg protein" value={`${summary?.averageProteinLogged ?? 0}g`} />
           </div>
-          <p className="mt-3 text-sm leading-6 text-zinc-600">Google users sync a secure snapshot for analysis. Guest users can still use FitGoal, but data stays in this browser.</p>
+          <p className="mt-4 text-sm font-semibold leading-6 text-fit-mutedText">Google users sync a secure snapshot across devices. Guest users can still use FitGoal, with data kept in this browser.</p>
         </article>
 
-        {state && (
-          <Link href="/onboarding" className="flex h-12 items-center justify-center rounded-lg border border-zinc-200 text-sm font-black text-ink">
-            Edit my details
+        <div className="grid gap-3 sm:grid-cols-2">
+          {state && (
+            <Link href="/onboarding" className="flex h-12 items-center justify-center rounded-[20px] border border-fit-border bg-fit-surfaceElevated text-sm font-black text-fit-text transition-transform active:scale-95 dark:border-white/10 dark:bg-fit-darkElevated dark:text-white">
+              Edit my details
+            </Link>
+          )}
+          <Link href={state ? "/dashboard" : "/onboarding"} className={`flex h-12 items-center justify-center rounded-[20px] bg-fit-success text-sm font-black text-fit-ink transition-transform active:scale-95 ${state ? "" : "sm:col-span-2"}`}>
+            {state ? "Back to dashboard" : "Start setup"}
           </Link>
-        )}
-
-        <Link href={state ? "/dashboard" : "/onboarding"} className="flex h-12 items-center justify-center rounded-lg bg-leaf text-sm font-black text-white">
-          {state ? "Back to dashboard" : "Start setup"}
-        </Link>
+        </div>
       </section>
     </AppShell>
   );
@@ -134,9 +141,9 @@ export default function AccountPage() {
 
 function Stat({ label, value }: { label: string; value: string | number }) {
   return (
-    <div className="rounded-lg bg-zinc-50 p-3">
-      <p className="text-xs font-bold uppercase tracking-normal text-zinc-500">{label}</p>
-      <p className="mt-1 text-xl font-black text-ink">{value}</p>
+    <div className="rounded-[20px] bg-fit-muted p-3 dark:bg-white/5">
+      <p className="text-[11px] font-black uppercase tracking-normal text-fit-mutedText">{label}</p>
+      <p className="mt-1 text-xl font-black text-fit-text dark:text-white">{value}</p>
     </div>
   );
 }

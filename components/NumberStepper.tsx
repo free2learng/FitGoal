@@ -1,7 +1,7 @@
 "use client";
 
 import { Minus, Plus } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 type NumberStepperProps = {
   label: string;
@@ -45,9 +45,16 @@ export function NumberStepper({
   const initial = clamp(defaultValue ?? value ?? min, min, max);
   const [internalValue, setInternalValue] = useState(initial);
   const [draft, setDraft] = useState(String(initial));
+  const [focused, setFocused] = useState(false);
   const currentValue = controlled ? clamp(value, min, max) : internalValue;
   const precision = useMemo(() => decimalPlaces(step), [step]);
   const invalid = Number.isNaN(Number(draft)) || Number(draft) < min || Number(draft) > max;
+
+  useEffect(() => {
+    if (controlled && !focused) {
+      setDraft(String(currentValue));
+    }
+  }, [controlled, currentValue, focused]);
 
   function commit(nextValue: number) {
     const rounded = Number(clamp(nextValue, min, max).toFixed(precision));
@@ -61,6 +68,7 @@ export function NumberStepper({
   }
 
   function handleBlur() {
+    setFocused(false);
     const parsed = Number(draft);
     commit(Number.isFinite(parsed) ? parsed : currentValue);
   }
@@ -83,6 +91,7 @@ export function NumberStepper({
             <input
               name={name}
               value={draft}
+              onFocus={() => setFocused(true)}
               onChange={(event) => setDraft(event.target.value)}
               onBlur={handleBlur}
               inputMode={step % 1 === 0 ? "numeric" : "decimal"}

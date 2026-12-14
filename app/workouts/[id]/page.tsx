@@ -1,121 +1,564 @@
 "use client";
 
 import Link from "next/link";
-import { useParams } from "next/navigation";
-import { useEffect, useState } from "react";
-import { ArrowLeft, Check, ExternalLink, Flame, Play, ShieldAlert, Target, Timer } from "lucide-react";
+import { useParams, useRouter } from "next/navigation";
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  Check,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  ChevronUp,
+  Flame,
+  Play,
+  RotateCcw,
+  ShieldAlert,
+  Sparkles,
+  Target,
+  Timer,
+  Volume2,
+  VolumeX
+} from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { ExerciseDemoCard } from "@/components/ExerciseDemoCard";
+import { PageSkeleton, ProgressRing, ToastNotification } from "@/components/PremiumUI";
 import { calculateCaloriesBurned } from "@/lib/calories";
 import { enrichExercise } from "@/lib/exercise-coaching";
-import { estimateWorkoutCalories, todaysWorkout, workoutPlan } from "@/lib/generators";
-import { loadState } from "@/lib/storage";
+import { estimateWorkoutCalories, todayKey, todaysWorkout, workoutPlan } from "@/lib/generators";
+import { completeToday, loadState, saveWorkoutSetProgress, uncompleteToday } from "@/lib/storage";
 import { workouts } from "@/lib/seed-data";
 import { FitGoalState, Workout } from "@/lib/types";
 
+type RestTimerState = {
+  exerciseName: string;
+  remainingSeconds: number;
+  totalSeconds: number;
+};
+
+function playRestDoneChime() {
+  if (typeof window === "undefined") return;
+  try {
+    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const now = ctx.currentTime;
+    [587.33, 880].forEach((freq, idx) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(freq, now + idx * 0.16);
+      gain.gain.setValueAtTime(0.001, now + idx * 0.16);
+      gain.gain.exponentialRampToValueAtTime(0.14, now + idx * 0.16 + 0.03);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.16 + 0.24);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now + idx * 0.16);
+      osc.stop(now + idx * 0.16 + 0.25);
+    });
+    window.setTimeout(() => {
+      void ctx.close().catch(() => undefined);
+    }, 650);
+  } catch {
+    // Audio playback is optional; ignore browser restrictions silently.
+  }
+}
+
 export default function WorkoutPage() {
   const params = useParams<{ id: string }>();
+  const router = useRouter();
+  const studioRef = useRef<HTMLElement | null>(null);
+
   const [workout, setWorkout] = useState<Workout | null>(null);
   const [state, setState] = useState<FitGoalState | null>(null);
-  const [activeTimer, setActiveTimer] = useState<string | null>(null);
-  const [completedSets, setCompletedSets] = useState<Record<string, number>>({});
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [restTimer, setRestTimer] = useState<RestTimerState | null>(null);
+  const [soundEnabled, setSoundEnabled] = useState(true);
+  const [openQueueNotes, setOpenQueueNotes] = useState<string | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
+
+  const today = todayKey();
 
   useEffect(() => {
-    const state = loadState() as FitGoalState | null;
-    if (!state) {
-      window.location.href = "/onboarding";
+    const saved = loadState();
+    if (!saved) {
+      router.replace("/onboarding");
       return;
     }
-    setState(state);
+    setState(saved);
     const workoutId = params.id;
-    const generatedPlan = workoutPlan(state);
-    const nextWorkout = workoutId === "today" ? todaysWorkout(state) : generatedPlan.find((item) => item.id === workoutId) ?? workouts.find((item) => item.id === workoutId) ?? todaysWorkout(state);
-    setWorkout({ ...nextWorkout, exercises: nextWorkout.exercises.map(enrichExercise) });
-  }, [params.id]);
+    const generatedPlan = workoutPlan(saved);
+    const nextWorkout =
+      workoutId === "today"
+        ? todaysWorkout(saved)
+        : generatedPlan.find((item) => item.id === workoutId) ??
+          workouts.find((item) => item.id === workoutId) ??
+          todaysWorkout(saved);
+    const enriched = { ...nextWorkout, exercises: nextWorkout.exercises.map(enrichExercise) };
+    setWorkout(enriched);
 
-  if (!workout) return null;
+    const savedSets = saved.workoutSetProgress?.[today] ?? {};
+    const firstIncomplete = enriched.exercises.findIndex((ex) => (savedSets[ex.name] ?? 0) < ex.sets);
+    setActiveIndex(firstIncomplete >= 0 ? firstIncomplete : 0);
+  }, [params.id, router, today]);
+
+  useEffect(() => {
+    if (!toast) return;
+    const timer = window.setTimeout(() => setToast(null), 2400);
+    return () => window.clearTimeout(timer);
+  }, [toast]);
+
+  useEffect(() => {
+    if (!restTimer) return;
+    if (restTimer.remainingSeconds <= 0) {
+      if (soundEnabled) playRestDoneChime();
+      if ("navigator" in window && "vibrate" in window.navigator) {
+        window.navigator.vibrate?.([120, 60, 120]);
+      }
+      setToast(`Rest complete — ready for ${restTimer.exerciseName}`);
+      setRestTimer(null);
+      return;
+    }
+
+    const interval = window.setInterval(() => {
+      setRestTimer((current) =>
+        current ? { ...current, remainingSeconds: Math.max(0, current.remainingSeconds - 1) } : null
+      );
+    }, 1000);
+
+    return () => window.clearInterval(interval);
+  }, [restTimer, soundEnabled]);
+
+  const weeklyPlan = useMemo(() => (state ? workoutPlan(state) : []), [state]);
+
+  if (!workout || !state) {
+    return (
+      <AppShell>
+        <PageSkeleton />
+      </AppShell>
+    );
+  }
+
+  // Only today's workout logs sets and completion; other days open as a preview.
+  const isTodaysWorkout = workout.id === todaysWorkout(state).id;
+  const completedSets = isTodaysWorkout ? state.workoutSetProgress?.[today] ?? {} : {};
+  const totalSets = workout.exercises.reduce((sum, item) => sum + item.sets, 0);
+  const doneSets = workout.exercises.reduce(
+    (sum, item) => sum + Math.min(item.sets, completedSets[item.name] ?? 0),
+    0
+  );
+  const progressRatio = totalSets > 0 ? Math.round((doneSets / totalSets) * 100) : 0;
+  const workoutDoneToday = state.completedWorkoutDates.includes(today);
+
+  const safeIndex = Math.min(activeIndex, Math.max(0, workout.exercises.length - 1));
+  const currentExercise = workout.exercises[safeIndex];
+  const currentDone = currentExercise ? Math.min(currentExercise.sets, completedSets[currentExercise.name] ?? 0) : 0;
+  const currentComplete = currentExercise ? currentDone >= currentExercise.sets : false;
+  const hasNextExercise = safeIndex < workout.exercises.length - 1;
+
+  function startRestTimer(exerciseName: string, seconds: number) {
+    const safeSeconds = Math.max(5, seconds);
+    setRestTimer({ exerciseName, remainingSeconds: safeSeconds, totalSeconds: safeSeconds });
+  }
+
+  function updateSets(exerciseName: string, nextCount: number, maxSets: number, restSeconds: number, autoStartRest: boolean) {
+    if (!state) return;
+    if (!isTodaysWorkout) {
+      setToast("Preview only. Open today's workout to log sets");
+      return;
+    }
+    const clamped = Math.max(0, Math.min(maxSets, nextCount));
+    const updatedMap = { ...(state.workoutSetProgress?.[today] ?? {}), [exerciseName]: clamped };
+    const nextState = saveWorkoutSetProgress(state, today, updatedMap);
+    setState(nextState);
+    if (autoStartRest && clamped > 0 && clamped < maxSets) {
+      startRestTimer(exerciseName, restSeconds);
+    }
+  }
+
+  function toggleWorkoutComplete() {
+    if (!state) return;
+    if (!isTodaysWorkout) {
+      router.push("/workouts/today");
+      return;
+    }
+    if (workoutDoneToday) {
+      setState(uncompleteToday(state));
+      setToast("Workout marked incomplete");
+    } else {
+      setState(completeToday(state));
+      setToast("Workout completed and added to today's burn!");
+    }
+  }
+
+  function focusExercise(index: number) {
+    setActiveIndex(index);
+    studioRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  const timerRatio = restTimer
+    ? Math.round(((restTimer.totalSeconds - restTimer.remainingSeconds) / Math.max(1, restTimer.totalSeconds)) * 100)
+    : currentExercise
+      ? Math.round((currentDone / Math.max(1, currentExercise.sets)) * 100)
+      : 0;
 
   return (
     <AppShell>
-      <section className="mx-auto w-full max-w-5xl px-4 py-5 sm:px-5">
-        <Link href="/dashboard" className="inline-flex items-center gap-2 text-sm font-black text-fit-mutedText">
-          <ArrowLeft size={18} /> Dashboard
-        </Link>
-        <div className="mt-5 rounded-[34px] bg-fit-text p-5 text-white shadow-premium sm:p-6">
-          <p className="text-sm font-bold text-white/70">{workout.level} - {workout.goal}</p>
-          <h1 className="mt-2 text-[clamp(2rem,9vw,3.6rem)] font-black leading-[0.95]">{workout.title}</h1>
-          <p className="mt-3 flex items-center gap-2 text-sm font-bold text-white/75"><Timer size={17} /> {workout.durationMinutes} minutes - {workout.focus}</p>
-          {state && <p className="mt-2 text-sm font-bold text-white/75">Estimated burn: {estimateWorkoutCalories(workout, state.profile.weightKg)} calories</p>}
+      <section className="mx-auto w-full max-w-5xl space-y-5 px-4 py-5 sm:px-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <Link href="/dashboard" className="inline-flex items-center gap-2 text-sm font-black text-fit-mutedText hover:text-fit-text dark:hover:text-white">
+            <ArrowLeft size={18} /> Dashboard
+          </Link>
+          <button
+            type="button"
+            onClick={() => setSoundEnabled((prev) => !prev)}
+            className="inline-flex items-center gap-1.5 rounded-full border border-fit-border bg-fit-surfaceElevated px-3.5 py-1.5 text-xs font-black text-fit-text shadow-sm dark:border-white/10 dark:bg-fit-darkElevated dark:text-white"
+          >
+            {soundEnabled ? <Volume2 size={14} /> : <VolumeX size={14} />}
+            <span>{soundEnabled ? "Timer chime on" : "Timer chime off"}</span>
+          </button>
         </div>
-        {workout.exercises[0] && (
-          <div className="mt-5">
-            <ExerciseDemoCard
-              exerciseName={workout.exercises[0].name}
-              videoUrl={workout.exercises[0].shortVideoTipUrl ?? workout.exercises[0].tutorialUrl}
-              animationUrl=""
-              targetMuscles={workout.exercises[0].targetMuscles ?? []}
-              instructions={workout.exercises[0].instructions ?? []}
-              commonMistakes={workout.exercises[0].commonMistakes ?? []}
-              beginnerTips={workout.exercises[0].beginnerTips ?? []}
-            />
+
+        <header className="relative overflow-hidden rounded-[28px] bg-gradient-to-br from-[#121728] via-[#1c2340] to-[#112438] p-5 text-white shadow-premium sm:p-6">
+          <div className="absolute -right-12 -top-14 h-40 w-40 rounded-full bg-fit-primary/30 blur-2xl" />
+          <div className="relative flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+            <div className="min-w-0 flex-1">
+              <p className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-[11px] font-black uppercase tracking-[0.14em] text-fit-accent">
+                <Sparkles size={12} /> {workout.level} · {workout.goal.replace("-", " ")}
+              </p>
+              <h1 className="mt-3 text-[clamp(1.9rem,6vw,3.1rem)] font-black leading-[0.96] tracking-tight">{workout.title}</h1>
+              <div className="mt-3 flex flex-wrap items-center gap-3 text-xs font-bold text-white/80 sm:text-sm">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1">
+                  <Timer size={14} /> {workout.durationMinutes} min
+                </span>
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1">
+                  <Flame size={14} /> {estimateWorkoutCalories(workout, state.profile.weightKg)} kcal est.
+                </span>
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1">
+                  {workout.focus}
+                </span>
+              </div>
+            </div>
+
+            <div className="w-full shrink-0 rounded-[22px] bg-white/10 p-4 backdrop-blur-sm lg:w-72">
+              <div className="flex items-center justify-between text-xs font-black text-white/85">
+                <span>Session progress</span>
+                <span className="tabular-nums">{doneSets}/{totalSets} sets ({progressRatio}%)</span>
+              </div>
+              <div className="mt-2 h-2.5 overflow-hidden rounded-full bg-white/15">
+                <div className="h-full rounded-full bg-fit-success transition-all duration-300" style={{ width: `${progressRatio}%` }} />
+              </div>
+              <button
+                type="button"
+                onClick={toggleWorkoutComplete}
+                className={`mt-3 flex h-11 w-full items-center justify-center gap-2 rounded-[16px] text-xs font-black transition-transform active:scale-95 ${
+                  workoutDoneToday ? "bg-fit-success text-fit-ink" : "bg-white text-fit-ink"
+                }`}
+              >
+                <Check size={16} />
+                {!isTodaysWorkout ? "Go to today's workout" : workoutDoneToday ? "Completed today (undo)" : "Finish workout & log burn"}
+              </button>
+            </div>
+          </div>
+        </header>
+
+        {weeklyPlan.length > 1 && (
+          <div className="flex flex-wrap gap-2" role="navigation" aria-label="7-day workout switcher">
+            {weeklyPlan.map((dayWorkout) => {
+              const selected = dayWorkout.id === workout.id;
+              return (
+                <Link
+                  key={dayWorkout.id}
+                  href={`/workouts/${dayWorkout.id}`}
+                  className={`rounded-full px-3.5 py-2 text-xs font-black transition-transform active:scale-95 ${
+                    selected
+                      ? "bg-fit-text text-white shadow-sm dark:bg-white dark:text-fit-bg"
+                      : "border border-fit-border bg-fit-surfaceElevated text-fit-mutedText hover:text-fit-text dark:border-white/10 dark:bg-fit-darkElevated dark:text-white/70"
+                  }`}
+                >
+                  Day {dayWorkout.day} · {dayWorkout.dayTheme ?? dayWorkout.title}
+                </Link>
+              );
+            })}
           </div>
         )}
-        <article className="mt-5 rounded-[30px] border border-fit-border bg-fit-surfaceElevated p-4 shadow-premium dark:border-white/10 dark:bg-fit-darkElevated">
-          <p className="flex items-center gap-2 text-sm font-black text-fit-primary"><Target size={17} /> Why this workout</p>
-          <p className="mt-2 text-sm font-semibold leading-6 text-fit-mutedText">{workout.whyThisWorkout ?? "This workout supports your goal with balanced exercise selection and beginner-friendly pacing."}</p>
-          {workout.cardioAdvice && <p className="mt-2 rounded-[22px] bg-fit-secondary/15 p-3 text-sm font-semibold leading-6 text-fit-text dark:text-white">{workout.cardioAdvice}</p>}
-        </article>
-        <div className="mt-5 grid gap-3 lg:grid-cols-2">
-          {workout.exercises.map((exercise, index) => (
-            <article key={exercise.name} className="rounded-[28px] border border-fit-border bg-fit-surfaceElevated p-4 shadow-sm dark:border-white/10 dark:bg-fit-darkElevated">
-              <div className="flex gap-3">
-                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[18px] bg-fit-success/15 text-sm font-black text-fit-text dark:text-white">{index + 1}</span>
-                <div className="min-w-0 flex-1">
-                  <h2 className="text-lg font-black text-fit-text dark:text-white">{exercise.name}</h2>
-                  <p className="mt-1 text-sm font-semibold text-fit-mutedText">{exercise.sets} sets - {exercise.reps} reps - {exercise.restSeconds}s rest</p>
-                  {exercise.targetMuscles && <p className="mt-2 text-xs font-black uppercase tracking-normal text-fit-mutedText">{exercise.targetMuscles.join(" / ")}</p>}
-                  <p className="mt-2 text-sm font-semibold leading-6 text-fit-mutedText">{exercise.goodFor ?? exercise.coachingTip ?? "Builds fitness with clear, controlled movement."}</p>
-                  <div className="mt-3 grid grid-cols-2 gap-2">
-                    <MiniInfo icon={<Flame size={14} />} label="Burn" value={`${exerciseCalories(exercise, state?.profile.weightKg ?? 78)} cal/set`} />
-                    <MiniInfo icon={<Timer size={14} />} label="Rest" value={`${exercise.restSeconds}s`} />
-                  </div>
-                  {exercise.formCues && (
-                    <div className="mt-3 flex flex-wrap gap-2">
-                      {exercise.formCues.slice(0, 3).map((cue) => <span key={cue} className="rounded-full bg-fit-muted px-3 py-1 text-xs font-black text-fit-mutedText dark:bg-white/5">{cue}</span>)}
-                    </div>
-                  )}
-                  <details className="mt-3 rounded-[20px] bg-fit-muted p-3 dark:bg-white/5">
-                    <summary className="cursor-pointer text-sm font-black text-fit-text dark:text-white">Coaching notes</summary>
-                    <List title="Instructions" items={exercise.instructions} />
-                    <List title="Avoid" items={exercise.commonMistakes} />
-                    <List title="Breathing" items={exercise.breathingTips} />
-                    {(exercise.regression || exercise.progression) && (
-                      <div className="mt-3 grid gap-2 text-sm font-semibold text-fit-mutedText">
-                        {exercise.regression && <p><strong className="text-fit-text dark:text-white">Easier:</strong> {exercise.regression}</p>}
-                        {exercise.progression && <p><strong className="text-fit-text dark:text-white">Harder:</strong> {exercise.progression}</p>}
-                      </div>
-                    )}
-                    {exercise.safetyNotes?.length ? (
-                      <p className="mt-3 flex gap-2 rounded-[16px] bg-fit-warning/20 p-3 text-xs font-bold text-fit-text dark:text-white"><ShieldAlert size={15} /> {exercise.safetyNotes[0]}</p>
-                    ) : null}
-                  </details>
-                  <div className="mt-3 grid grid-cols-2 gap-2">
-                    <button onClick={() => setActiveTimer(activeTimer === exercise.name ? null : exercise.name)} className="flex h-11 items-center justify-center gap-2 rounded-[18px] bg-fit-text text-sm font-black text-white transition-transform active:scale-95 dark:bg-white dark:text-fit-bg">
-                      <Play size={15} /> {activeTimer === exercise.name ? `${exercise.restSeconds}s rest` : "Start timer"}
-                    </button>
-                    <button onClick={() => setCompletedSets((sets) => ({ ...sets, [exercise.name]: Math.min(exercise.sets, (sets[exercise.name] ?? 0) + 1) }))} className="flex h-11 items-center justify-center gap-2 rounded-[18px] bg-fit-success text-sm font-black text-fit-ink transition-transform active:scale-95">
-                      <Check size={15} /> {completedSets[exercise.name] ?? 0}/{exercise.sets}
-                    </button>
-                  </div>
-                  <a href={exercise.shortVideoTipUrl ?? exercise.tutorialUrl} target="_blank" rel="noreferrer" className="mt-3 inline-flex items-center gap-2 rounded-[18px] border border-fit-border px-3 py-2 text-sm font-black text-fit-text dark:border-white/10 dark:text-white">
-                    Search video demos <ExternalLink size={16} />
-                  </a>
-                </div>
+
+        {currentExercise && (
+          <section
+            ref={studioRef}
+            aria-label="Guided workout studio"
+            className="rounded-[30px] border border-fit-border bg-fit-surfaceElevated p-4 shadow-premium dark:border-white/10 dark:bg-fit-darkElevated sm:p-6"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-fit-border pb-4 dark:border-white/10">
+              <div>
+                <p className="text-xs font-black uppercase tracking-[0.14em] text-fit-primary dark:text-fit-accent">
+                  Guided studio · Exercise {safeIndex + 1} of {workout.exercises.length}
+                </p>
+                <h2 className="mt-1 text-2xl font-black text-fit-text dark:text-white sm:text-3xl">{currentExercise.name}</h2>
               </div>
-            </article>
-          ))}
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setActiveIndex(Math.max(0, safeIndex - 1))}
+                  disabled={safeIndex === 0}
+                  aria-label="Previous exercise"
+                  className="grid h-10 w-10 place-items-center rounded-2xl bg-fit-muted text-fit-text transition active:scale-95 disabled:opacity-35 dark:bg-white/10 dark:text-white"
+                >
+                  <ChevronLeft size={18} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveIndex(Math.min(workout.exercises.length - 1, safeIndex + 1))}
+                  disabled={!hasNextExercise}
+                  aria-label="Next exercise"
+                  className="grid h-10 w-10 place-items-center rounded-2xl bg-fit-muted text-fit-text transition active:scale-95 disabled:opacity-35 dark:bg-white/10 dark:text-white"
+                >
+                  <ChevronRight size={18} />
+                </button>
+              </div>
+            </div>
+
+            <div className="mt-5 grid items-start gap-5 lg:grid-cols-[1.15fr_0.85fr]">
+              <ExerciseDemoCard
+                exerciseName={currentExercise.name}
+                videoUrl={currentExercise.shortVideoTipUrl ?? currentExercise.tutorialUrl}
+                targetMuscles={currentExercise.targetMuscles ?? []}
+                instructions={currentExercise.instructions ?? []}
+                commonMistakes={currentExercise.commonMistakes ?? []}
+                beginnerTips={currentExercise.beginnerTips ?? []}
+              />
+
+              <div className="space-y-4 rounded-[26px] border border-fit-border bg-fit-muted/60 p-5 dark:border-white/10 dark:bg-white/5">
+                <div className="flex flex-col items-center text-center">
+                  <ProgressRing
+                    value={timerRatio}
+                    size={138}
+                    stroke={11}
+                    label={restTimer ? `${restTimer.remainingSeconds}s` : currentComplete ? "Done" : `${currentDone}/${currentExercise.sets}`}
+                    sublabel={restTimer ? "resting" : "sets"}
+                    tone={restTimer ? "accent" : currentComplete ? "success" : "primary"}
+                  />
+
+                  <p className="mt-3 text-sm font-black text-fit-text dark:text-white">
+                    {restTimer
+                      ? `Rest timer · ${restTimer.exerciseName}`
+                      : `${currentExercise.sets} sets · ${currentExercise.reps} · ${currentExercise.restSeconds}s rest`}
+                  </p>
+
+                  <div className="mt-3 flex flex-wrap justify-center gap-1.5">
+                    {Array.from({ length: currentExercise.sets }).map((_, idx) => {
+                      const setFilled = idx < currentDone;
+                      return (
+                        <span
+                          key={idx}
+                          className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-black ${
+                            setFilled
+                              ? "bg-fit-success text-fit-ink"
+                              : "bg-fit-surface text-fit-mutedText dark:bg-white/10 dark:text-white/60"
+                          }`}
+                        >
+                          {setFilled && <Check size={12} />} Set {idx + 1}
+                        </span>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {restTimer ? (
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setRestTimer((prev) => prev ? { ...prev, remainingSeconds: prev.remainingSeconds + 15, totalSeconds: prev.totalSeconds + 15 } : null)}
+                      className="h-12 rounded-[18px] bg-fit-surface text-sm font-black text-fit-text shadow-sm transition-transform active:scale-95 dark:bg-white/10 dark:text-white"
+                    >
+                      +15 sec
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setRestTimer(null)}
+                      className="h-12 rounded-[18px] bg-fit-text text-sm font-black text-white transition-transform active:scale-95 dark:bg-white dark:text-fit-bg"
+                    >
+                      Skip rest
+                    </button>
+                  </div>
+                ) : (
+                  <div className="space-y-2.5">
+                    {!currentComplete ? (
+                      <button
+                        type="button"
+                        onClick={() => updateSets(currentExercise.name, currentDone + 1, currentExercise.sets, currentExercise.restSeconds, true)}
+                        className="flex h-[52px] w-full items-center justify-center gap-2 rounded-[20px] bg-fit-success px-4 text-sm font-black text-fit-ink shadow-sm transition-transform active:scale-95"
+                      >
+                        <Check size={18} /> Complete Set {currentDone + 1}
+                      </button>
+                    ) : hasNextExercise ? (
+                      <button
+                        type="button"
+                        onClick={() => setActiveIndex(safeIndex + 1)}
+                        className="flex h-[52px] w-full items-center justify-center gap-2 rounded-[20px] bg-fit-primary px-4 text-sm font-black text-white shadow-sm transition-transform active:scale-95"
+                      >
+                        Next Exercise <ArrowRight size={18} />
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={toggleWorkoutComplete}
+                        className="flex h-[52px] w-full items-center justify-center gap-2 rounded-[20px] bg-fit-success px-4 text-sm font-black text-fit-ink shadow-sm transition-transform active:scale-95"
+                      >
+                        <Check size={18} /> {!isTodaysWorkout ? "Go to today's workout" : workoutDoneToday ? "Workout completed!" : "Finish Workout"}
+                      </button>
+                    )}
+
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        onClick={() => startRestTimer(currentExercise.name, currentExercise.restSeconds)}
+                        className="flex h-11 items-center justify-center gap-1.5 rounded-[16px] bg-fit-text text-xs font-black text-white transition-transform active:scale-95 dark:bg-white dark:text-fit-bg"
+                      >
+                        <Play size={13} fill="currentColor" /> Rest {currentExercise.restSeconds}s
+                      </button>
+                      <button
+                        type="button"
+                        disabled={currentDone === 0}
+                        onClick={() => updateSets(currentExercise.name, 0, currentExercise.sets, currentExercise.restSeconds, false)}
+                        className="flex h-11 items-center justify-center gap-1.5 rounded-[16px] border border-fit-border bg-fit-surface text-xs font-black text-fit-text transition-transform active:scale-95 disabled:opacity-40 dark:border-white/10 dark:bg-white/10 dark:text-white"
+                      >
+                        <RotateCcw size={13} /> Reset sets
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {(currentExercise.breathingTips?.length || currentExercise.regression || currentExercise.progression || currentExercise.safetyNotes?.length) && (
+                  <div className="rounded-[20px] bg-fit-surface p-3.5 text-xs font-semibold text-fit-mutedText dark:bg-fit-darkElevated dark:text-white/75">
+                    {currentExercise.breathingTips?.length ? <p><strong className="text-fit-text dark:text-white">Breathing:</strong> {currentExercise.breathingTips[0]}</p> : null}
+                    {currentExercise.regression && <p className="mt-1.5"><strong className="text-fit-text dark:text-white">Easier option:</strong> {currentExercise.regression}</p>}
+                    {currentExercise.progression && <p className="mt-1.5"><strong className="text-fit-text dark:text-white">Harder option:</strong> {currentExercise.progression}</p>}
+                    {currentExercise.safetyNotes?.length ? (
+                      <p className="mt-2 flex items-center gap-1.5 font-bold text-fit-text dark:text-fit-warning">
+                        <ShieldAlert size={14} className="shrink-0" /> {currentExercise.safetyNotes[0]}
+                      </p>
+                    ) : null}
+                  </div>
+                )}
+              </div>
+            </div>
+          </section>
+        )}
+
+        <article className="rounded-[26px] border border-fit-border bg-fit-surfaceElevated p-4 shadow-sm dark:border-white/10 dark:bg-fit-darkElevated">
+          <p className="flex items-center gap-2 text-sm font-black text-fit-primary"><Target size={17} /> Why this workout</p>
+          <p className="mt-2 text-sm font-semibold leading-6 text-fit-mutedText">
+            {workout.whyThisWorkout ?? "This workout supports your goal with balanced exercise selection and beginner-friendly pacing."}
+          </p>
+          {workout.cardioAdvice && (
+            <p className="mt-3 rounded-[18px] bg-fit-secondary/12 p-3 text-sm font-semibold leading-6 text-fit-text dark:text-white">
+              {workout.cardioAdvice}
+            </p>
+          )}
+        </article>
+
+        <div>
+          <h2 className="mb-3 text-lg font-black text-fit-text dark:text-white">All exercises in this session</h2>
+          <div className="grid items-start gap-3 lg:grid-cols-2">
+            {workout.exercises.map((exercise, index) => {
+              const done = Math.min(exercise.sets, completedSets[exercise.name] ?? 0);
+              const isComplete = done >= exercise.sets;
+              const isFocused = index === safeIndex;
+              const notesOpen = openQueueNotes === exercise.name;
+
+              return (
+                <article
+                  key={exercise.name}
+                  className={`rounded-[26px] border p-4 shadow-sm transition-colors ${
+                    isFocused
+                      ? "border-fit-primary bg-fit-primary/5 dark:border-fit-accent/60 dark:bg-fit-primary/15"
+                      : isComplete
+                        ? "border-fit-success/45 bg-fit-success/10"
+                        : "border-fit-border bg-fit-surfaceElevated dark:border-white/10 dark:bg-fit-darkElevated"
+                  }`}
+                >
+                  <div className="flex items-start gap-3">
+                    <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-[14px] text-sm font-black ${
+                      isComplete
+                        ? "bg-fit-success text-fit-ink"
+                        : isFocused
+                          ? "bg-fit-primary text-white"
+                          : "bg-fit-muted text-fit-text dark:bg-white/10 dark:text-white"
+                    }`}>
+                      {isComplete ? <Check size={17} /> : index + 1}
+                    </span>
+
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <h3 className="text-base font-black text-fit-text dark:text-white">{exercise.name}</h3>
+                        <span className="rounded-full bg-fit-muted px-2.5 py-0.5 text-[11px] font-black text-fit-mutedText dark:bg-white/10 dark:text-white/75">
+                          {exerciseCalories(exercise, state.profile.weightKg)} cal/set
+                        </span>
+                      </div>
+                      <p className="mt-1 text-xs font-bold text-fit-mutedText">
+                        {exercise.sets} sets · {exercise.reps} · {exercise.restSeconds}s rest
+                      </p>
+                      <p className="mt-2 text-xs font-semibold leading-5 text-fit-mutedText">
+                        {exercise.goodFor ?? exercise.coachingTip ?? "Controlled reps with steady breathing."}
+                      </p>
+
+                      <div className="mt-3 flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => focusExercise(index)}
+                          className={`h-9 rounded-[14px] px-3.5 text-xs font-black transition-transform active:scale-95 ${
+                            isFocused
+                              ? "bg-fit-primary text-white"
+                              : "bg-fit-text text-white dark:bg-white dark:text-fit-bg"
+                          }`}
+                        >
+                          {isFocused ? "In studio" : "Train this"}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => updateSets(exercise.name, done + 1, exercise.sets, exercise.restSeconds, true)}
+                          disabled={isComplete}
+                          className="inline-flex h-9 items-center gap-1 rounded-[14px] bg-fit-success px-3 text-xs font-black text-fit-ink transition-transform active:scale-95 disabled:opacity-75"
+                        >
+                          <Check size={14} /> {isComplete ? "Done" : `Set ${done}/${exercise.sets}`}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setOpenQueueNotes(notesOpen ? null : exercise.name)}
+                          className="ml-auto inline-flex h-9 items-center gap-1 rounded-[14px] bg-fit-muted px-3 text-xs font-black text-fit-text dark:bg-white/10 dark:text-white"
+                        >
+                          <span>Cues</span>
+                          {notesOpen ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+                        </button>
+                      </div>
+
+                      {notesOpen && (
+                        <div className="mt-3 space-y-2 rounded-[18px] bg-fit-muted p-3 text-xs font-semibold text-fit-mutedText dark:bg-white/5 dark:text-white/75">
+                          {exercise.formCues && (
+                            <div className="flex flex-wrap gap-1.5">
+                              {exercise.formCues.map((cue) => (
+                                <span key={cue} className="rounded-full bg-fit-surface px-2.5 py-0.5 text-[11px] font-black text-fit-text dark:bg-white/10 dark:text-white">
+                                  {cue}
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                          {exercise.instructions?.slice(0, 3).map((step) => (
+                            <p key={step}>• {step}</p>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
         </div>
       </section>
+      {toast && <ToastNotification message={toast} />}
     </AppShell>
   );
 }
@@ -126,25 +569,4 @@ function exerciseCalories(exercise: Workout["exercises"][number], weightKg: numb
     metValue: exercise.metValue ?? 3.5,
     durationMinutes: exercise.durationMinutesPerSet ?? 0.75
   });
-}
-
-function MiniInfo({ icon, label, value }: { icon: React.ReactNode; label: string; value: string }) {
-  return (
-    <div className="rounded-[18px] bg-fit-muted p-3 dark:bg-white/5">
-      <p className="flex items-center gap-1 text-[10px] font-black uppercase text-fit-mutedText">{icon}{label}</p>
-      <p className="mt-1 text-sm font-black text-fit-text dark:text-white">{value}</p>
-    </div>
-  );
-}
-
-function List({ title, items }: { title: string; items?: string[] }) {
-  if (!items?.length) return null;
-  return (
-    <div className="mt-3">
-      <p className="text-xs font-black uppercase text-fit-mutedText">{title}</p>
-      <ul className="mt-1 space-y-1 text-sm font-semibold text-fit-mutedText">
-        {items.slice(0, 3).map((item) => <li key={item}>- {item}</li>)}
-      </ul>
-    </div>
-  );
 }

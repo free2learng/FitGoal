@@ -1,14 +1,15 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Check, Flame, Footprints, RefreshCcw, Sparkles, Zap } from "lucide-react";
+import { Check, Flame, Footprints, RefreshCcw, Sparkles, Undo2, Zap } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
-import { AchievementBadge, CalorieBalanceCard, HeroCard, HydrationTracker, MissionCard, ProteinProgressCard } from "@/components/PremiumUI";
-import { addHydrationLog, completeToday, linkSignedInUser, loadState, skipToday, toggleHydrationAdjustment } from "@/lib/storage";
+import { AchievementBadge, CalorieBalanceCard, HeroCard, HydrationTracker, MissionCard, PageSkeleton, ProteinProgressCard, ToastNotification } from "@/components/PremiumUI";
+import { addHydrationLog, completeToday, linkSignedInUser, loadState, saveDailyCheckIn, skipToday, toggleHydrationAdjustment, uncompleteToday } from "@/lib/storage";
 import { activityTotals, formatDistance, logsOn, logsThisWeek } from "@/lib/activity";
 import { dailyCalorieBudget, profileNeedsCalorieDetails } from "@/lib/calories";
-import { calorieTarget, estimateWorkoutCalories, macroTargets, planLabel, proteinTarget, todayKey, todaysWorkout, waterTargetMl } from "@/lib/generators";
+import { calorieTarget, estimateWorkoutCalories, macroTargets, planLabel, proteinTarget, todayKey, todaysWorkout, waterTargetMl, workoutPlan } from "@/lib/generators";
 import { calculateProteinPerMeal, foodLogTotals, suggestNextMeal } from "@/lib/nutrition";
 import { FitGoalState, HydrationAdjustment } from "@/lib/types";
 
@@ -18,8 +19,18 @@ const waterOptions: { id: HydrationAdjustment; label: string }[] = [
   { id: "high-sweat", label: "Heavy sweat +750 ml" }
 ];
 
+const energyLevels: { score: 1 | 2 | 3 | 4 | 5; label: string; tip: string }[] = [
+  { score: 1, label: "Low", tip: "Keep it gentle today: shorter sets, longer rests, and a walk count as a win." },
+  { score: 2, label: "Tired", tip: "Focus on clean, controlled reps and hydrate well." },
+  { score: 3, label: "Steady", tip: "Stick to your planned sets and steady pace." },
+  { score: 4, label: "Strong", tip: "Great energy—focus on smooth form and full range." },
+  { score: 5, label: "Fired up", tip: "High readiness! Aim for crisp reps and strong posture." }
+];
+
 export default function DashboardPage() {
+  const router = useRouter();
   const [state, setState] = useState<FitGoalState | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
 
   useEffect(() => {
     const saved = loadState();
@@ -30,16 +41,29 @@ export default function DashboardPage() {
     // New device or cleared browser: if signed in, bring the account's saved data back first.
     void linkSignedInUser().then((linked) => {
       if (linked?.state) setState(linked.state);
-      else window.location.href = "/onboarding";
+      else router.replace("/onboarding");
     }).catch(() => {
-      window.location.href = "/onboarding";
+      router.replace("/onboarding");
     });
-  }, []);
+  }, [router]);
 
-  if (!state) return null;
+  useEffect(() => {
+    if (!toast) return;
+    const timer = window.setTimeout(() => setToast(null), 2200);
+    return () => window.clearTimeout(timer);
+  }, [toast]);
+
+  if (!state) {
+    return (
+      <AppShell>
+        <PageSkeleton />
+      </AppShell>
+    );
+  }
 
   const today = todayKey();
   const workout = todaysWorkout(state);
+  const weekSchedule = workoutPlan(state);
   const macros = macroTargets(state.profile);
   const calories = calorieTarget(state.profile);
   const protein = proteinTarget(state.profile);
@@ -75,10 +99,19 @@ export default function DashboardPage() {
   const nextMeal = suggestNextMeal(left, proteinLeft, state.profile.dietPreference === "vegetarian");
   const waterLogged = todaysHydrationLogs.reduce((sum, entry) => sum + entry.amountMl, 0);
   const streak = Math.max(1, state.completedWorkoutDates.length + Math.min(2, todaysFoodLogs.length));
+  const todaysCheckIn = state.dailyCheckIns?.[today];
+  const selectedEnergy = energyLevels.find((item) => item.score === todaysCheckIn?.energy);
 
   function logWater(amountMl: number) {
     if (!state) return;
     setState(addHydrationLog(state, { date: today, amountMl, drinkType: "water" }));
+    setToast(`Added ${amountMl} ml water`);
+  }
+
+  function handleEnergySelect(score: 1 | 2 | 3 | 4 | 5) {
+    if (!state) return;
+    setState(saveDailyCheckIn(state, today, { energy: score }));
+    setToast(`Energy logged: ${score}/5`);
   }
 
   return (
@@ -91,9 +124,19 @@ export default function DashboardPage() {
           body={`Mission: ${workout.dayTheme ?? workout.focus}. ${todaysFoodLogs.length ? "Your food log is live." : "Log your first meal to tune the plan."}`}
           icon={<Zap size={24} />}
           action={
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <Link
+                href="/workouts/today"
+                className="inline-flex h-11 items-center gap-2 rounded-full bg-white px-5 text-xs font-black text-fit-ink shadow-sm transition-transform active:scale-95"
+              >
+                Open guided workout
+              </Link>
               <AchievementBadge label={`${streak}-day streak`} detail="keep the glow" icon={<Sparkles size={16} />} />
-              <AchievementBadge label="Energy check" detail="quick mood soon" icon={<Flame size={16} />} />
+              <AchievementBadge
+                label={selectedEnergy ? `Energy ${selectedEnergy.score}/5` : "Energy check"}
+                detail={selectedEnergy ? selectedEnergy.label : "Rate below"}
+                icon={<Flame size={16} />}
+              />
             </div>
           }
         />
@@ -108,13 +151,68 @@ export default function DashboardPage() {
         <div className="space-y-5">
         <MissionCard title={workout.title} focus={workout.focus} burn={workoutBurn} completed={workoutDone} />
         <div className="grid grid-cols-2 gap-3">
-          <button onClick={() => setState(completeToday(state))} className="flex h-14 items-center justify-center gap-2 rounded-[24px] bg-fit-success text-sm font-black text-fit-ink shadow-premium transition-transform active:scale-95">
-            <Check size={18} /> Mission done
+          <button
+            type="button"
+            onClick={() => {
+              if (workoutDone) {
+                setState(uncompleteToday(state));
+                setToast("Workout marked incomplete");
+              } else {
+                setState(completeToday(state));
+                setToast("Today's mission complete!");
+              }
+            }}
+            className={`flex h-14 items-center justify-center gap-2 rounded-[24px] text-sm font-black shadow-premium transition-transform active:scale-95 ${
+              workoutDone
+                ? "border border-fit-success/40 bg-fit-success/20 text-fit-text dark:text-white"
+                : "bg-fit-success text-fit-ink"
+            }`}
+          >
+            {workoutDone ? <><Undo2 size={17} /> Done · Undo</> : <><Check size={18} /> Mission done</>}
           </button>
-          <button onClick={() => setState(skipToday(state))} className="flex h-14 items-center justify-center gap-2 rounded-[24px] border border-fit-border bg-fit-surfaceElevated text-sm font-black text-fit-text shadow-sm transition-transform active:scale-95 dark:border-white/10 dark:bg-fit-darkElevated dark:text-white">
+          <button
+            type="button"
+            onClick={() => {
+              setState(skipToday(state));
+              setToast("Plan shifted to your next workout");
+            }}
+            className="flex h-14 items-center justify-center gap-2 rounded-[24px] border border-fit-border bg-fit-surfaceElevated text-sm font-black text-fit-text shadow-sm transition-transform active:scale-95 dark:border-white/10 dark:bg-fit-darkElevated dark:text-white"
+          >
             <RefreshCcw size={18} /> Shift plan
           </button>
         </div>
+
+        <article className="rounded-[30px] border border-fit-border bg-fit-surfaceElevated p-4 shadow-premium dark:border-white/10 dark:bg-fit-darkElevated sm:p-5">
+          <p className="text-sm font-black text-fit-primary">Daily energy check-in</p>
+          <p className="mt-1 text-xs font-bold text-fit-mutedText">How is your energy today?</p>
+          <div className="mt-3 grid grid-cols-5 gap-1.5" role="group" aria-label="Daily energy rating">
+            {energyLevels.map((item) => {
+              const active = todaysCheckIn?.energy === item.score;
+              return (
+                <button
+                  key={item.score}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => handleEnergySelect(item.score)}
+                  className={`flex flex-col items-center rounded-[18px] px-1 py-2.5 text-center transition-transform active:scale-95 ${
+                    active
+                      ? "bg-fit-text text-white dark:bg-white dark:text-fit-bg"
+                      : "bg-fit-muted text-fit-text dark:bg-white/5 dark:text-white"
+                  }`}
+                >
+                  <span className="text-base font-black leading-none">{item.score}</span>
+                  <span className="mt-1 text-[10px] font-bold opacity-80">{item.label}</span>
+                </button>
+              );
+            })}
+          </div>
+          {selectedEnergy && (
+            <p className="mt-3 rounded-[18px] bg-fit-muted p-3 text-xs font-bold leading-5 text-fit-text dark:bg-white/5 dark:text-white/90">
+              {selectedEnergy.tip}
+            </p>
+          )}
+        </article>
+
         <Link href="/activity" className="block rounded-[30px] border border-fit-border bg-fit-surfaceElevated p-4 shadow-premium transition-transform active:scale-[0.98] dark:border-white/10 dark:bg-fit-darkElevated sm:p-5">
           <p className="flex items-center gap-2 text-sm font-black text-fit-primary"><Footprints size={17} /> Walks, runs and rides</p>
           <p className="mt-2 text-2xl font-black text-fit-text dark:text-white">
@@ -162,7 +260,39 @@ export default function DashboardPage() {
         </div>
         </div>
 
+        <article className="rounded-[30px] border border-fit-border bg-fit-surfaceElevated p-4 shadow-premium dark:border-white/10 dark:bg-fit-darkElevated sm:p-5 lg:col-span-2">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <p className="text-sm font-black text-fit-primary">Your 7-day workout split</p>
+              <p className="text-xs font-bold text-fit-mutedText">Tap any day to preview exercises and coaching cues.</p>
+            </div>
+            <Link href="/workouts/today" className="text-xs font-black text-fit-primary underline-offset-4 hover:underline">
+              Open today
+            </Link>
+          </div>
+          <div className="mt-3 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+            {weekSchedule.map((dayPlan, idx) => (
+              <Link
+                key={dayPlan.id}
+                href={`/workouts/${dayPlan.id}`}
+                className={`rounded-[20px] border p-3.5 transition-transform active:scale-95 ${
+                  idx === 0
+                    ? "border-fit-primary/40 bg-fit-primary/10 dark:border-fit-accent/40 dark:bg-fit-primary/20"
+                    : "border-fit-border bg-fit-muted dark:border-white/10 dark:bg-white/5"
+                }`}
+              >
+                <p className="text-[10px] font-black uppercase tracking-[0.12em] text-fit-primary dark:text-fit-accent">
+                  {idx === 0 ? "Today" : `Day ${dayPlan.day}`}
+                </p>
+                <p className="mt-1 line-clamp-1 text-sm font-black text-fit-text dark:text-white">{dayPlan.dayTheme ?? dayPlan.title}</p>
+                <p className="mt-0.5 text-xs font-semibold text-fit-mutedText">{dayPlan.durationMinutes} min · {dayPlan.exercises.length} moves</p>
+              </Link>
+            ))}
+          </div>
+        </article>
+
       </section>
+      {toast && <ToastNotification message={toast} />}
     </AppShell>
   );
 }

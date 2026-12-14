@@ -1,26 +1,35 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ArrowLeft, Utensils } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
+import { PageSkeleton } from "@/components/PremiumUI";
 import { calorieTarget, dietPlan, planLabel, proteinTarget } from "@/lib/generators";
 import { loadState } from "@/lib/storage";
 import { FitGoalState } from "@/lib/types";
 
 export default function MealPlanPage() {
+  const router = useRouter();
   const [state, setState] = useState<FitGoalState | null>(null);
 
   useEffect(() => {
     const saved = loadState();
     if (!saved) {
-      window.location.href = "/onboarding";
+      router.replace("/onboarding");
       return;
     }
     setState(saved);
-  }, []);
+  }, [router]);
 
-  if (!state) return null;
+  if (!state) {
+    return (
+      <AppShell>
+        <PageSkeleton />
+      </AppShell>
+    );
+  }
 
   const plan = dietPlan(state.profile);
   const calories = calorieTarget(state.profile);

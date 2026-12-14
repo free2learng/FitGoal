@@ -293,6 +293,12 @@ export type ProgressEntry = {
   workoutsCompleted: number;
 };
 
+export type DailyCheckIn = {
+  energy: 1 | 2 | 3 | 4 | 5;
+  note?: string;
+  updatedAt: string;
+};
+
 export type FitGoalState = {
   account?: FitGoalAccount;
   profile: OnboardingProfile;
@@ -307,6 +313,8 @@ export type FitGoalState = {
   hydrationAdjustments?: Record<string, HydrationAdjustment[]>;
   activityLogs?: ActivityLogEntry[];
   distanceUnit?: DistanceUnit;
+  workoutSetProgress?: Record<string, Record<string, number>>;
+  dailyCheckIns?: Record<string, DailyCheckIn>;
   // ISO time of the last local save; used to pick the newer copy when syncing devices.
   updatedAt?: string;
 };

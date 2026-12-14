@@ -1,16 +1,18 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { FormEvent, useEffect, useState } from "react";
 import { ArrowLeft, Footprints, Trash2 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
-import { ToastNotification } from "@/components/PremiumUI";
+import { PageSkeleton, ToastNotification } from "@/components/PremiumUI";
 import { activityTotals, activityTypeOrder, activityTypes, formatDistance, logsOn, logsThisWeek, resolveActivity, toKm } from "@/lib/activity";
 import { todayKey } from "@/lib/generators";
 import { addActivityLog, deleteActivityLog, loadState, setDistanceUnit } from "@/lib/storage";
 import { ActivityType, FitGoalState } from "@/lib/types";
 
 export default function ActivityPage() {
+  const router = useRouter();
   const [state, setState] = useState<FitGoalState | null>(null);
   const [type, setType] = useState<ActivityType>("walk");
   const [minutes, setMinutes] = useState("");
@@ -22,11 +24,11 @@ export default function ActivityPage() {
   useEffect(() => {
     const saved = loadState();
     if (!saved) {
-      window.location.href = "/onboarding";
+      router.replace("/onboarding");
       return;
     }
     setState(saved);
-  }, []);
+  }, [router]);
 
   useEffect(() => {
     if (!toast) return;
@@ -34,7 +36,13 @@ export default function ActivityPage() {
     return () => window.clearTimeout(timer);
   }, [toast]);
 
-  if (!state) return null;
+  if (!state) {
+    return (
+      <AppShell>
+        <PageSkeleton />
+      </AppShell>
+    );
+  }
 
   const unit = state.distanceUnit ?? "km";
   const info = activityTypes[type];

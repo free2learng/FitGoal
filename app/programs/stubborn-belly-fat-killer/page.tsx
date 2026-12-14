@@ -142,7 +142,6 @@ export default function StubbornBellyFatKillerPage() {
                 calories={calories?.total ?? 0}
                 difficulty={exercise.difficulty}
                 muscles={exercise.targetMuscles}
-                action={<a href={exercise.tutorialUrl} target="_blank" rel="noreferrer" className="flex h-12 items-center justify-center rounded-[20px] bg-fit-text text-sm font-black text-white transition-transform active:scale-95 dark:bg-white dark:text-fit-bg">Search video demos</a>}
               >
                 <ExerciseDemoCard
                   exerciseName={exercise.name}
